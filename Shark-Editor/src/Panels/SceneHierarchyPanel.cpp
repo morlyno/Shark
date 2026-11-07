@@ -475,6 +475,7 @@ namespace Shark {
 
 		auto entities = utils::GetSelectedEntities(m_Context);
 
+		m_HierarchyHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
 		m_HierarchyFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 		const float windowPadding = 8.0f;
@@ -726,7 +727,7 @@ namespace Shark {
 		//bool rowHovered, rowHeld;
 		//bool rowPressed = ImGui::ButtonBehavior(rowRect, ImGui::GetID(entityName.c_str()), &rowHovered, &rowHeld);
 
-		bool rowHovered = ImGui::IsMouseHoveringRect(rowRect.Min, rowRect.Max);
+		bool rowHovered = m_HierarchyHovered && ImGui::IsMouseHoveringRect(rowRect.Min, rowRect.Max);
 
 		// color row
 		const auto ColorRowSelected = [&](ImU32 colorLeft = UI::Colors::Theme::Selection, ImU32 colorRight = UI::Colors::Theme::SelectionCompliment)

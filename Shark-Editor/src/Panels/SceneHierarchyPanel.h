@@ -32,16 +32,11 @@ namespace Shark {
 		virtual void SetContext(const Ref<Scene>& scene) override;
 		Ref<Scene> GetContext() const { return m_Context; }
 
-		template<typename Func> // void(Entity)
-		void RegisterSelectionChangedCallback(const Func& func) { m_SelectionChangedCallback = func; }
+		void RegisterSelectionChangedCallback(std::move_only_function<void(Entity)> func) { m_SelectionChangedCallback = std::move(func); }
 
-		template<typename TFunc>
-		void RegisterEntityCreatedCallback(const TFunc& callback) { m_EntityCreatedCallback = callback; }
-		template<typename TFunc>
-		void RegisterEntityDestroyedCallback(const TFunc& callback) { m_EntityDestoyedCallback = callback; }
-
-		template<typename TFunc> // void(Entity)
-		void RegisterSnapToEditorCameraCallback(const TFunc& callback) { m_SnapToEditorCameraCallback = callback; }
+		void RegisterEntityCreatedCallback(std::move_only_function<void(Entity)> callback)      { m_EntityCreatedCallback = std::move(callback); }
+		void RegisterEntityDestroyedCallback(std::move_only_function<void(Entity)> callback)    { m_EntityDestoyedCallback = std::move(callback); }
+		void RegisterSnapToEditorCameraCallback(std::move_only_function<void(Entity)> callback) { m_SnapToEditorCameraCallback = std::move(callback); }
 
 		static const char* GetStaticID() { return "SceneHierarchyPanel"; }
 		virtual const char* GetPanelID() const override { return GetStaticID(); }
@@ -69,13 +64,14 @@ namespace Shark {
 		Ref<Scene> m_Context;
 
 		bool m_TransformInWorldSpace = false;
+		bool m_HierarchyHovered = false;
 		bool m_HierarchyFocused = false;
 		bool m_PropertiesFocused = false;
 
-		std::function<void(Entity)> m_SelectionChangedCallback;
-		std::function<void(Entity)> m_SnapToEditorCameraCallback;
-		std::function<void(Entity)> m_EntityCreatedCallback;
-		std::function<void(Entity)> m_EntityDestoyedCallback;
+		std::move_only_function<void(Entity)> m_SelectionChangedCallback;
+		std::move_only_function<void(Entity)> m_SnapToEditorCameraCallback;
+		std::move_only_function<void(Entity)> m_EntityCreatedCallback;
+		std::move_only_function<void(Entity)> m_EntityDestoyedCallback;
 
 		struct ComponentBinding
 		{
