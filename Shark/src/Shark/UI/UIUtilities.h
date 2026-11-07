@@ -178,16 +178,21 @@ namespace Shark::UI {
 	template<bool TConditional = false>
 	struct ScopedFont
 	{
-		ScopedFont(const char* name)
+		ScopedFont(const char* name, float size = 0.0f)
 		{
-			Fonts::Push(name);
+			Fonts::Push(name, size);
 		}
 
-		ScopedFont(const char* name, bool push) requires(TConditional)
+		ScopedFont(float size)
+		{
+			Fonts::Push({}, size);
+		}
+
+		ScopedFont(const char* name, float size /*= 0.0f*/, bool push) requires(TConditional)
 			: m_Pushed(push)
 		{
 			if (push)
-				Fonts::Push(name);
+				Fonts::Push(name, size);
 		}
 
 		~ScopedFont()
@@ -200,7 +205,7 @@ namespace Shark::UI {
 	private:
 		bool m_Pushed = false;
 	};
-	ScopedFont(const char*, bool)->ScopedFont<true>;
+	ScopedFont(const char*, float, bool)->ScopedFont<true>;
 
 	struct ScopedClipRect
 	{

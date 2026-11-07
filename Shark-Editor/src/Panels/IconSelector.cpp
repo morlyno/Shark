@@ -82,7 +82,7 @@ namespace Shark {
 		utils::FileDialogControl("Scene", g_SceneIconPath, EditorResources::SceneIcon);
 		utils::FileDialogControl("Script", g_ScriptIconPath, EditorResources::ScriptIcon);
 		utils::FileDialogControl("Texture", g_TextureIconPath, EditorResources::TextureIcon);
-		UI::BeginControlsGrid();
+		UI::EndControlsGrid();
 
 		ImGui::NewLine();
 		UI::Text("Medium", "Viewport Toolbar");

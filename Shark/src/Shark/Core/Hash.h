@@ -43,7 +43,7 @@ namespace Shark {
 	struct Hasher
 	{
 		template<typename T>
-		uint64_t operator()(const T& val)
+		static uint64_t operator()(const T& val)
 		{
 			return StandartHash(val);
 		}

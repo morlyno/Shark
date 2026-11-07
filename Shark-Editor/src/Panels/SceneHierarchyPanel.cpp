@@ -483,7 +483,7 @@ namespace Shark {
 		UI::ShiftCursorY(windowPadding);
 
 		{
-			UI::ScopedFont font("Medium");
+			UI::ScopedFont font(UI::Theme::FontSizeMedium);
 			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - windowPadding);
 			UI::Widgets::Search(m_SearchFilter, "Search...", &m_ActivateSerach);
 		}
@@ -1563,7 +1563,7 @@ namespace Shark {
 			auto& scriptStorage = m_Context->GetScriptStorage();
 			if (!scriptStorage.EntityInstances.contains(firstEntity.GetUUID()))
 			{
-				UI::ScopedFont font("Bold");
+				UI::ScopedFont font("Bold", UI::Theme::FontSizeBold);
 				UI::ScopedColor text(ImGuiCol_Text, UI::Colors::Theme::TextError);
 				ImGui::Text("Inconsistent state!\nScript ID is valid but the this entity's script storage wasn't setup.\nTo fix this error try\n 1. Reload the current scene.\n 2. If step 1 didn't work reload the script engine first and then the current scene");
 				return;

@@ -3,6 +3,17 @@
 #include <imgui.h>
 #include <filesystem>
 
+// #todo #ui switch Theme and Colors namespace nesting
+
+namespace Shark::UI::Theme {
+
+	constexpr float FontSize       = 15.0f;
+	constexpr float FontSizeBold   = 18.0f;
+	constexpr float FontSizeMedium = 20.0f;
+	constexpr float FontSizeLarge  = 24.0f;
+
+}
+
 namespace Shark::UI::Colors {
 
 	void LoadDarkTheme();

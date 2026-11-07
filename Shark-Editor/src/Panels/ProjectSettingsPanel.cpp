@@ -62,7 +62,7 @@ namespace Shark {
 				};
 
 				{
-					UI::ScopedFont medium("Medium");
+					UI::ScopedFont medium(UI::Theme::FontSizeMedium);
 					UI::ShiftCursorY(1);
 					UI::ScopedIndent indent(1.0f);
 
@@ -204,7 +204,7 @@ namespace Shark {
 	void ProjectSettingsPanel::DrawLogSettings()
 	{
 		{
-			UI::ScopedFont medium("Medium");
+			UI::ScopedFont medium(UI::Theme::FontSizeMedium);
 			ImGui::SetNextItemWidth(-1.0f);
 			UI::Widgets::Search(m_LogFilter);
 		}

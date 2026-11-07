@@ -44,7 +44,7 @@ namespace Shark {
 				ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, UI::Colors::Theme::BackgroundDark);
 				
 				{
-					UI::Fonts::Push("Medium");
+					UI::Fonts::PushSize(UI::Theme::FontSizeMedium);
 					UI::ShiftCursorY(1);
 					UI::ScopedIndent indent(1.0f);
 					UI::ScopedStyle tableCellPadding(ImGuiStyleVar_CellPadding, ImVec2(ImGui::GetStyle().CellPadding.x, 0));
@@ -192,7 +192,7 @@ namespace Shark {
 		const ScriptMetadata& metadata = scriptEngine.GetScriptMetadata(m_SelectedScriptID);
 
 		{
-			UI::ScopedFont font("Bold");
+			UI::ScopedFont font("Bold", UI::Theme::FontSizeBold);
 			ImGui::BeginHorizontal("##scriptTitleH", { ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight() });
 			ImGui::Text(metadata.FullName);
 			ImGui::Spring();

@@ -56,50 +56,37 @@ namespace Shark {
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 
-		UI::FontConfiguration robotoBold;
-		robotoBold.Name = "Bold";
-		robotoBold.Filepath = "Resources/Fonts/Roboto/Roboto-Bold.ttf";
-		robotoBold.Size = 18.0f;
-		UI::Fonts::Add(robotoBold);
+		// Setup style, fonts and theme
+		{
+			auto& style = ImGui::GetStyle();
+			style.FontSizeBase = 15.0f;
 
-		UI::FontConfiguration robotoLarge;
-		robotoLarge.Name = "Large";
-		robotoLarge.Filepath = "Resources/Fonts/Roboto/Roboto-Regular.ttf";
-		robotoLarge.Size = 24.0f;
-		UI::Fonts::Add(robotoLarge);
+			UI::Fonts::Add(
+				UI::FontConfiguration{
+					.Name     = "Default",
+					.Filepath = "Resources/Fonts/Roboto/Roboto-Medium.ttf",
+					.Default  = true
+				}
+			);
 
-		UI::FontConfiguration robotoMedium;
-		robotoMedium.Name = "Medium";
-		robotoMedium.Filepath = "Resources/Fonts/Roboto/Roboto-Medium.ttf";
-		robotoMedium.Size = 20.0f;
-		UI::Fonts::Add(robotoMedium);
+			UI::Fonts::Add(
+				UI::FontConfiguration{
+					.Name     = "Default-Regular",
+					.Filepath = "Resources/Fonts/Roboto/Roboto-Regular.ttf"
+				}
+			);
 
-		UI::FontConfiguration robotoDefault;
-		robotoDefault.Name = "Default";
-		robotoDefault.Filepath = "Resources/Fonts/Roboto/Roboto-Medium.ttf";
-		robotoDefault.Size = 15.0f;
-		robotoDefault.Default = true;
-		UI::Fonts::Add(robotoDefault);
+			UI::Fonts::Add(
+				UI::FontConfiguration{
+					.Name     = "Default-Bold",
+					.Filepath = "Resources/Fonts/Roboto/Roboto-Bold.ttf"
+				}
+			);
 
-		static const ImWchar s_FontAwesomeRanges[] = { 0xe000, 0xf8ff, 0 };
-		UI::FontConfiguration fontAwesome;
-		fontAwesome.Name = "FontAwesome";
-		fontAwesome.Filepath = "Resources/Fonts/FontAwesome/fa-solid-900.ttf";
-		fontAwesome.Size = 15.0f;
-		fontAwesome.GlythRanges = s_FontAwesomeRanges;
-		fontAwesome.MergeWithLast = true;
-		UI::Fonts::Add(fontAwesome);
+			UI::Colors::LoadDarkTheme();
+		}
 
-		UI::FontConfiguration fontAwesomeRegular;
-		fontAwesomeRegular.Name = "FontAwesomeRegular";
-		fontAwesomeRegular.Filepath = "Resources/Fonts/FontAwesome/fa-regular-400.ttf";
-		fontAwesomeRegular.Size = 16.0f;
-		fontAwesomeRegular.GlythRanges = s_FontAwesomeRanges;
-		UI::Fonts::Add(fontAwesomeRegular);
-
-		UI::Colors::LoadDarkTheme();
-
-		ImGuiStyle& style = ImGui::GetStyle();
+		const auto& style = ImGui::GetStyle();
 		if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 		{
 			//style.WindowRounding = 0.0f;

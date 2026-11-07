@@ -678,7 +678,7 @@ namespace Shark {
 
 			ImGui::Spring(0.5f);
 
-			UI::ScopedFont titleFont("Bold");
+			UI::ScopedFont titleFont("Bold", UI::Theme::FontSizeBold);
 			ImGui::AlignTextToFramePadding();
 
 			const std::string& windowTitle = Application::Get().GetWindow().GetTitle();

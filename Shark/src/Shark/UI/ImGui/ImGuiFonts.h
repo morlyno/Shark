@@ -8,9 +8,6 @@ namespace Shark::UI {
 	{
 		std::string Name;
 		std::string Filepath;
-		float Size;
-		const ImWchar* GlythRanges = nullptr;
-		bool MergeWithLast = false;
 		bool Default = false;
 	};
 
@@ -19,10 +16,11 @@ namespace Shark::UI {
 	public:
 		static void Clear();
 		static void Add(const FontConfiguration& config);
+
 		static void PushDefault();
-		static void Push(const std::string& name);
+		static void Push(std::string_view name, float size);
+		static void PushSize(float size);
 		static void Pop();
-		static ImFont* Get(const std::string& name);
 	};
 
 }

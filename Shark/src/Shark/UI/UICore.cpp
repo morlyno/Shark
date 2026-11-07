@@ -248,7 +248,7 @@ namespace Shark::UI {
 		if (settings.OpenByDefault)
 			treeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
 
-		UI::ScopedFont font("Bold", settings.Bold);
+		UI::ScopedFont font("Bold", Theme::FontSizeBold, settings.Bold);
 
 		return ImGui::TreeNodeEx(name, treeFlags);
 	}

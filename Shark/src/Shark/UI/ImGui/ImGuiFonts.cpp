@@ -1,9 +1,11 @@
 #include "skpch.h"
 #include "ImGuiFonts.h"
 
+#include "Shark/Core/Hash.h"
+
 namespace Shark::UI {
 
-	static std::unordered_map<std::string, ImFont*> s_Fonts;
+	static std::unordered_map<std::string, ImFont*, Hasher, std::ranges::equal_to> s_Fonts;
 
 	void Fonts::Clear()
 	{
@@ -14,10 +16,8 @@ namespace Shark::UI {
 	{
 		SK_CORE_VERIFY(!s_Fonts.contains(config.Name), "Font with name {} is already added", config.Name);
 
-		ImFontConfig imguiFontConfig;
-		imguiFontConfig.MergeMode = config.MergeWithLast;
 		ImGuiIO& io = ImGui::GetIO();
-		ImFont* font = io.Fonts->AddFontFromFileTTF(config.Filepath.c_str(), config.Size, &imguiFontConfig, config.GlythRanges);
+		ImFont* font = io.Fonts->AddFontFromFileTTF(config.Filepath.c_str());
 		SK_CORE_VERIFY(font, "Failed to load font! {}", config.Filepath);
 		s_Fonts[config.Name] = font;
 
@@ -31,30 +31,33 @@ namespace Shark::UI {
 		ImGui::PushFont(io.FontDefault, io.FontDefault->LegacySize);
 	}
 
-	void Fonts::Push(const std::string& name)
+	void Fonts::Push(std::string_view name, float size)
 	{
-		if (!s_Fonts.contains(name))
+		if (name.empty())
 		{
-			auto& io = ImGui::GetIO();
-			ImGui::PushFont(io.FontDefault, io.FontDefault->LegacySize);
+			ImGui::PushFont(nullptr, size);
 			return;
 		}
 
-		ImFont* font = s_Fonts.at(name);
-		ImGui::PushFont(font, font->LegacySize);
+		const auto font = s_Fonts.find(name);
+		if (font == s_Fonts.end())
+		{
+			auto& io = ImGui::GetIO();
+			ImGui::PushFont(io.FontDefault, size);
+			return;
+		}
+
+		ImGui::PushFont(font->second, size);
+	}
+
+	void Fonts::PushSize(float size)
+	{
+		ImGui::PushFont(nullptr, size);
 	}
 
 	void Fonts::Pop()
 	{
 		ImGui::PopFont();
-	}
-
-	ImFont* Fonts::Get(const std::string& name)
-	{
-		if (s_Fonts.contains(name))
-			return s_Fonts.at(name);
-
-		return ImGui::GetIO().FontDefault;
 	}
 
 }

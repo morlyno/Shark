@@ -181,7 +181,7 @@ namespace Shark {
 
 		ImGui::BeginVertical("##buttonAlignVertical", ImGui::GetContentRegionAvail());
 		ImGui::Spring();
-		UI::Fonts::Push("Medium");
+		UI::Fonts::PushSize(UI::Theme::FontSizeMedium);
 		ImGui::BeginHorizontal("##buttonAlignHorizontal", { ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight() });
 		ImGui::Spring();
 

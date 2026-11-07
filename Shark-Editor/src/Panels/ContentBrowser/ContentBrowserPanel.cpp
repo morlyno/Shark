@@ -202,11 +202,11 @@ namespace Shark {
 		ImGui::End();
 
 		const ImGuiStyle& style = ImGui::GetStyle();
-		ImGui::SetNextWindowSize({ 500, { ImGui::GetFrameHeightWithSpacing() * 8 + UI::Fonts::Get("Large")->LegacySize + style.FramePadding.y * 2.0f + style.ItemSpacing.y} }, ImGuiCond_Appearing);
+		ImGui::SetNextWindowSize({ 500, { ImGui::GetFrameHeightWithSpacing() * 8 + UI::Theme::FontSizeLarge + style.FramePadding.y * 2.0f + style.ItemSpacing.y} }, ImGuiCond_Appearing);
 		if (ImGui::BeginPopupModalEx(m_DeleteDialoguePopupID, "Delete Items", nullptr, ImGuiWindowFlags_NoSavedSettings))
 		{
 			{
-				UI::ScopedFont title("Large");
+				UI::ScopedFont title("Default-Regular", UI::Theme::FontSizeLarge);
 				ImGui::Text("Deleting the following items");
 			}
 
@@ -229,7 +229,7 @@ namespace Shark {
 					UI::ScopedStyle borderSize(ImGuiStyleVar_FrameBorderSize, 0.0f);
 					UI::ScopedStyle cellPadding(ImGuiStyleVar_CellPadding, { 0, 0 });
 
-					ImGui::TableSetupColumn("##checkAll", ImGuiTableColumnFlags_WidthFixed, UI::Fonts::Get("Bold")->LegacySize);
+					ImGui::TableSetupColumn("##checkAll", ImGuiTableColumnFlags_WidthFixed, UI::Theme::FontSizeBold);
 					ImGui::TableSetupColumn("Name");
 					ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("MeshSource").x);
 					ImGui::TableSetupScrollFreeze(0, 1);
@@ -250,7 +250,7 @@ namespace Shark {
 						ImGui::PopID();
 					}
 
-					UI::Fonts::Push("Bold");
+					UI::Fonts::Push("Bold", UI::Theme::FontSizeBold);
 					for (int column = 1; column < 3; column++)
 					{
 						ImGui::TableSetColumnIndex(column);
@@ -278,7 +278,7 @@ namespace Shark {
 
 								ImGui::TableSetColumnIndex(1);
 								UI::ShiftCursorX(indent * depth);
-								const bool open = ImGui::TreeNodeEx(subdir->Name.c_str(), ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_OpenOnArrow);
+								const bool open = ImGui::TreeNodeEx(subdir->Name.c_str(), ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen);
 
 								ImGui::TableSetColumnIndex(2);
 								ImGui::Text("Directory");
@@ -338,7 +338,7 @@ namespace Shark {
 						{
 							const float indent = style.IndentSpacing;
 							UI::ScopedStyle noIndent(ImGuiStyleVar_IndentSpacing, 0.0f);
-							const bool open = ImGui::TreeNodeEx(item->GetName().c_str(), ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_OpenOnArrow);
+							const bool open = ImGui::TreeNodeEx(item->GetName().c_str(), ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen);
 
 							if (ImGui::IsItemActivated() && !ImGui::IsItemToggledOpen())
 								selected = !selected;
@@ -908,7 +908,7 @@ namespace Shark {
 
 	void ContentBrowserPanel::DrawHeader()
 	{
-		UI::ScopedFont font("Medium");
+		UI::ScopedFont font(UI::Theme::FontSizeMedium);
 
 		const ImGuiStyle& style = ImGui::GetStyle();
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
@@ -997,7 +997,7 @@ namespace Shark {
 				};
 
 				{
-					UI::ScopedFont font("Medium");
+					UI::ScopedFont font(UI::Theme::FontSizeMedium);
 					ImGui::Text("Thumbnail Cache");
 				}
 				ImGui::Separator();
