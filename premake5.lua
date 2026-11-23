@@ -18,36 +18,38 @@ include "Dependencies.lua"
 
 workspace "Shark"
 	configurations { "Debug", "Debug-AS", "Release" }
-	platforms { "x64" }
 	startproject "Shark-Editor"
 	conformancemode "On"
 	editandcontinue "Off"
 
-	language "C++"
-	cppdialect "C++23"
-	staticruntime "Off"
 	multiprocessorcompile "On"
-
 	externalwarnings "Off"
 
-	defines {
-		"_CRT_SECURE_NO_WARNINGS",
-		"NOMINMAX",
+	platforms { "x64", "Any CPU" }
 
-		"TRACY_ENABLE",
-		"TRACY_ON_DEMAND",
-		"TRACY_CALLSTACK=10",
+	filter "language:C++ or Language:C"
+		language "C++"
+		cppdialect "C++23"
+		staticruntime "Off"
 
-		"YAML_CPP_STATIC_DEFINE",
+		defines {
+			"_CRT_SECURE_NO_WARNINGS",
+			"NOMINMAX",
 
-		"FMT_HEADER_ONLY",
-		"FMT_UNICODE=0",
+			"TRACY_ENABLE",
+			"TRACY_ON_DEMAND",
+			"TRACY_CALLSTACK=10",
 
-		"IMGUI_DISABLE_OBSOLETE_FUNCTIONS",
-		"IMGUI_DEFINE_MATH_OPERATORS",
-		
-		"MAGIC_ENUM_NO_ASSERT"
-	}
+			"YAML_CPP_STATIC_DEFINE",
+
+			"FMT_HEADER_ONLY",
+			"FMT_UNICODE=0",
+
+			"IMGUI_DISABLE_OBSOLETE_FUNCTIONS",
+			"IMGUI_DEFINE_MATH_OPERATORS",
+			
+			"MAGIC_ENUM_NO_ASSERT"
+		}
 
 	filter "options:with-d3d11"
 		defines { "SK_WITH_DX11" }

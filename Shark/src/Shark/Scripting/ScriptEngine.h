@@ -27,10 +27,15 @@ namespace Shark {
 		// Shortcut for Project::GetScriptEngine()
 		static ScriptEngine& Get();
 
-		void LoadAppAssembly();
+		bool LoadCoreAssembly();
+		bool LoadCoreAssemblyFromAssets();
+		bool LoadAppAssembly();
 
 		bool CoreInitialized() const { return m_CoreAssembly != nullptr; }
 		bool AppAssemblyLoaded() const { return m_AppAssembly != nullptr; }
+
+		auto GetCoreLoadStatus() const -> Coral::AssemblyLoadStatus;
+		auto GetAppLoadStatus() const -> Coral::AssemblyLoadStatus;
 
 		bool IsValidScriptID(uint64_t scriptID);
 

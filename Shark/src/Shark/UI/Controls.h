@@ -126,6 +126,19 @@ namespace Shark::UI {
 	bool ControlEntity(std::string_view label, const Ref<Scene>& scene, const UUID& entityID, const EntityControlArgs& args = {});
 	bool ControlAsset(std::string_view label, AssetType assetType, const AssetHandle& assetHandle, const AssetControlArgs& args = {});
 
+	bool ControlButton(std::string_view label, std::string_view button = "Press");
+
+	bool ControlButton(std::string_view label, std::invocable auto&& onPressed, std::string_view button = "Press")
+	{
+		if (ControlButton(label, button))
+		{
+			onPressed();
+			return true;
+		}
+
+		return false;
+	}
+
 	// #TODO move to UICore.h
 	inline bool ControlHeader(std::string_view label, bool openByDefault = true, bool spanColumns = false)
 	{

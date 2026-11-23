@@ -3,6 +3,10 @@
 #include "Shark/UI/TextFilter.h"
 #include "Panel.h"
 
+namespace Shark {
+	class ScriptEngineManager;
+}
+
 namespace Coral {
 	class ManagedAssembly;
 }
@@ -12,7 +16,7 @@ namespace Shark {
 	class ScriptEnginePanel : public Panel
 	{
 	public:
-		ScriptEnginePanel();
+		ScriptEnginePanel(ScriptEngineManager& manager);
 
 		virtual void OnImGuiRender(bool& shown) override;
 		virtual void OnEvent(Event& event) override;
@@ -35,6 +39,8 @@ namespace Shark {
 
 	private:
 		bool m_Focused = false;
+
+		ScriptEngineManager& m_Manager;
 
 		Context m_Context = Context::Info;
 		uint64_t m_SelectedScriptID = 0;

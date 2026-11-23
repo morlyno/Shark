@@ -135,16 +135,9 @@ namespace Shark {
 		return s_ScriptEngine;
 	}
 
-	void Project::RestartScriptEngine(bool loadAppAssembly)
+	void Project::SetScriptEngine(RefArg<ScriptEngine> scriptEngine)
 	{
-		SK_PROFILE_FUNCTION();
-
-		auto& app = Application::Get();
-
-		s_ScriptEngine = nullptr;
-		s_ScriptEngine = Ref<ScriptEngine>::Create(*app.GetScriptHost(), s_ActiveConfig);
-		if (loadAppAssembly)
-			s_ScriptEngine->LoadAppAssembly();
+		s_ScriptEngine = scriptEngine;
 	}
 
 }

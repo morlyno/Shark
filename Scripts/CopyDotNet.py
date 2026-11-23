@@ -1,32 +1,39 @@
-import sys
 import os
+import platform
 import shutil
+import sys
 
-print("Running CopyDotNet.py")
-if not (len(sys.argv) == 2 and (sys.argv[1] == "Debug" or sys.argv[1] == "Debug-AS" or sys.argv[1] == "Release")):
-    print(f"Invalid argument: '{sys.argv[1] if len(sys.argv) > 1 else 'null'}'\nValid arguments are 'Debug', 'Debug-AS' or 'Release'\n")
-    exit(1)
+def CopyCoralManaged():
+    print("Running CopyDotNet.py")
+    if not (len(sys.argv) == 2 and (sys.argv[1] == "Debug" or sys.argv[1] == "Debug-AS" or sys.argv[1] == "Release")):
+        print(f"Invalid argument: '{sys.argv[1] if len(sys.argv) > 1 else 'null'}'\nValid arguments are 'Debug', 'Debug-AS' or 'Release'\n")
+        exit(1)
 
-Config = sys.argv[1]
-SharkDir = os.environ.get("SHARK_DIR")
-DotNetDir = f"{SharkDir}/Shark-Editor/DotNet"
-CoralDir = f"{SharkDir}/Shark/dependencies/Coral"
-BuildDir = f"{CoralDir}/Build/{Config}"
+    Config = sys.argv[1]
+    SharkDir = os.environ.get("SHARK_DIR")
+    DotNetDir = f"{SharkDir}/Shark-Editor/DotNet"
+    CoralDir = f"{SharkDir}/Shark/dependencies/Coral/Build/{Config}"
+    CoreDir = f"{SharkDir}/bin/{Config}-{platform.system().lower()}/Shark-ScriptCore"
 
-if (not os.path.exists(DotNetDir)):
-    os.makedirs(DotNetDir)
+    if (not os.path.exists(DotNetDir)):
+        os.makedirs(DotNetDir)
 
-try:
-    shutil.copyfile(f"{BuildDir}/Coral.Managed.runtimeconfig.json", f"{DotNetDir}/Coral.Managed.runtimeconfig.json")
-    print(f"copied {BuildDir}/Coral.Managed.runtimeconfig.json -> {DotNetDir}/Coral.Managed.runtimeconfig.json")
+    def _copyfile(name, extension, src_dir, dst_dir):
+        src = f"{src_dir}/{name}{extension}"
+        dst = f"{dst_dir}/{name}{extension}"
+        try:
+            shutil.copyfile(src, dst)
+            print(f"copied {src} -> {dst}")
+        except Exception as e:
+            print(e)
 
-    shutil.copyfile(f"{BuildDir}/Coral.Managed.deps.json", f"{DotNetDir}/Coral.Managed.deps.json")
-    print(f"copied {BuildDir}/Coral.Managed.deps.json -> {DotNetDir}/Coral.Managed.deps.json")
+    fileExtensions = [".runtimeconfig.json", ".deps.json", ".dll", ".pdb"]
 
-    shutil.copyfile(f"{BuildDir}/Coral.Managed.dll", f"{DotNetDir}/Coral.Managed.dll")
-    print(f"copied {BuildDir}/Coral.Managed.dll -> {DotNetDir}/Coral.Managed.dll")
+    for extension in fileExtensions:
+        _copyfile("Coral.Managed", extension, CoralDir, DotNetDir)
 
-    shutil.copyfile(f"{BuildDir}/Coral.Managed.pdb", f"{DotNetDir}/Coral.Managed.pdb")
-    print(f"copied {BuildDir}/Coral.Managed.pdb -> {DotNetDir}/Coral.Managed.pdb")
-except Exception as e:
-    print(e)
+    for extension in fileExtensions:
+        _copyfile("Shark-ScriptCore", extension, CoreDir, DotNetDir)
+
+if __name__ == "__main__":
+    CopyCoralManaged()

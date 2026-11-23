@@ -33,6 +33,8 @@ namespace Shark {
 
 		m_Host->Shutdown();
 		m_Host = nullptr;
+
+		SK_CORE_WARNING_TAG(Log::Tag::Scripting, "Coral host shutdown");
 	}
 
 	Coral::AssemblyLoadContext ScriptHost::CreateAssemblyLoadContext(std::string_view name)

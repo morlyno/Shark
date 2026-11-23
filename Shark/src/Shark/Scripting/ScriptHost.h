@@ -11,10 +11,10 @@ namespace Shark {
 		ScriptHost();
 		~ScriptHost();
 
-		bool IsInitialized() const { return m_Host && m_InitStatus == Coral::CoralInitStatus::Success; }
-		Coral::CoralInitStatus GetCoralInitStatus() const { return m_InitStatus; }
+		bool IsInitialized() const                                { return m_Host && m_InitStatus == Coral::CoralInitStatus::Success; }
+		auto GetCoralInitStatus() const -> Coral::CoralInitStatus { return m_InitStatus; }
 
-		Coral::AssemblyLoadContext CreateAssemblyLoadContext(std::string_view name);
+		auto CreateAssemblyLoadContext(std::string_view name) -> Coral::AssemblyLoadContext;
 		void DestroyAssemblyLoadContext(Coral::AssemblyLoadContext& loadContext);
 
 	private:
@@ -24,6 +24,7 @@ namespace Shark {
 	private:
 		Scope<Coral::HostInstance> m_Host = nullptr;
 		Coral::CoralInitStatus m_InitStatus = Coral::CoralInitStatus::Success;
+
 	};
 
 }

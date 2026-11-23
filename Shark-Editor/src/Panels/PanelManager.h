@@ -44,6 +44,7 @@ namespace Shark {
 
 	public:
 		template<typename TPanel, typename... TArgs>
+			requires std::constructible_from<TPanel, TArgs...>
 		Ref<TPanel> AddPanel(PanelCategory category, const char* name, bool isDefaultOpen, TArgs&&... args);
 
 		template<typename TPanel>
@@ -89,6 +90,7 @@ namespace Shark {
 	};
 
 	template<typename TPanel, typename... TArgs>
+		requires std::constructible_from<TPanel, TArgs...>
 	Ref<TPanel> PanelManager::AddPanel(PanelCategory category, const char* name, bool isOpen, TArgs&&... args)
 	{
 		Ref<TPanel> panel = Ref<TPanel>::Create(std::forward<TArgs>(args)...);

@@ -8,6 +8,8 @@
 
 #include "Shark/Input/MouseButtons.h"
 
+#include "ScriptEngineManager.h"
+
 #include <imgui.h>
 #include <ImGuizmo.h>
 
@@ -20,6 +22,7 @@ namespace Shark {
 	class PanelManager;
 
 	class Scene;
+	class ScriptEngine;
 
 	class SceneRenderer;
 	class Renderer2D;
@@ -67,6 +70,7 @@ namespace Shark {
 		void UI_CreateMeshAsset();
 		void UI_CreateProjectModal();
 		void UI_ShowKeyStates();
+		void UI_ShowReloadScriptsModal();
 		void UpdateMainWindow();
 
 		void DebugRender();
@@ -93,16 +97,13 @@ namespace Shark {
 		Ref<ProjectConfig> CreateProject(const std::filesystem::path& projectDirectory);
 		void CreateProjectPremakeFile(Ref<ProjectConfig> project);
 
-		void RunScriptSetup();
-		void OpenIDE();
-
 		void UpdateWindowTitle();
-		void ReloadScriptEngineIfNeeded();
 
 	private:
 		std::filesystem::path m_StartupProject;
 
-		uint64_t m_ScriptEngineLastModifiedTime = 0;
+		ImGuiID m_ScriptEngineReloadModalID;
+		ScriptEngineManager m_ScriptEngineManager;
 
 		bool m_RuntimeEditorCameraActive = false;
 		CursorMode m_RuntimeCursorMode = CursorMode::Normal;

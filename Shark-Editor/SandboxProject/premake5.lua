@@ -5,13 +5,6 @@ workspace "Sandbox"
     configurations { "Debug", "Release" }
     startproject "Sandbox"
 
-
-group "Shark"
-    include (path.join(SharkDir, "Shark", "dependencies", "Coral", "Coral.Managed"))
-    include (path.join(SharkDir, "Shark-ScriptCore"))
-group ""
-
-
 project "Sandbox"
     location "Assets/Scripts"
     kind "SharedLib"
@@ -35,7 +28,7 @@ project "Sandbox"
     }
     
     links {
-        "Shark-ScriptCore"
+        "%{SharkDir}/Shark-Editor/DotNet/Shark-ScriptCore"
     }
     
     filter "configurations:Debug"

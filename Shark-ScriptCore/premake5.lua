@@ -9,8 +9,11 @@ project "Shark-ScriptCore"
     dotnetframework "net9.0"
     clr "Unsafe"
 
-    targetdir ("%{SharkDir}/Shark-Editor/Resources/Binaries")
-    objdir ("%{SharkDir}/Shark-Editor/Resources/Binaries/Intermediates")
+    targetdir ("%{wks.location}/bin/" .. outputdir .. "/%{prj.name}")
+    objdir ("%{wks.location}/bin-int/" .. outputdir .. "/%{prj.name}")
+
+    -- targetdir ("%{SharkDir}/Shark-Editor/Resources/Binaries")
+    -- objdir ("%{SharkDir}/Shark-Editor/Resources/Binaries/Intermediates")
 
     links { "Coral.Managed" }
 

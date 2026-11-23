@@ -12,6 +12,7 @@
 #include "Shark/Scripting/ScriptGlue.h"
 #include "Shark/Scripting/ScriptTypes.h"
 
+#include "Shark/File/FileSystem.h"
 #include "Shark/Debug/Profiler.h"
 
 #include <Coral/Attribute.hpp>
@@ -25,13 +26,13 @@ namespace Shark {
 	{
 		SK_PROFILE_FUNCTION();
 
+		static uint32_t s_Index = 0;
+		char alcName[21];
+		sprintf(alcName, "Shark-Load-Context-%d", s_Index);
+		++s_Index %= 10;
+
 		m_ProjectConfig = projectConfig;
-		m_LoadContext = m_Host.CreateAssemblyLoadContext("Shark-Load-Context");
-
-		m_CoreAssembly = &m_LoadContext.LoadAssembly("Resources/Binaries/Shark-ScriptCore.dll");
-		SK_CORE_DEBUG_TAG(Log::Tag::Scripting, "Core assembly loaded with status {}", m_CoreAssembly->GetLoadStatus());
-
-		ScriptGlue::Initialize(*m_CoreAssembly);
+		m_LoadContext = m_Host.CreateAssemblyLoadContext(alcName);
 	}
 
 	ScriptEngine::~ScriptEngine()
@@ -54,31 +55,66 @@ namespace Shark {
 		return *Project::GetScriptEngine();
 	}
 
-	void ScriptEngine::LoadAppAssembly()
+	static bool LoadCoreAssemblyAndInitializeScriptGlue(std::string_view assemblyPath, Coral::AssemblyLoadContext& alc, Coral::ManagedAssembly** outAssembly)
+	{
+		auto& assembly = alc.LoadAssembly(assemblyPath);
+		SK_CORE_DEBUG_TAG(Log::Tag::Scripting, "Core assembly loaded with status {}", assembly.GetLoadStatus());
+
+		*outAssembly = &assembly;
+		if (assembly.GetLoadStatus() == Coral::AssemblyLoadStatus::Success)
+		{
+			ScriptGlue::Initialize(assembly);
+			return true;
+		}
+
+		return false;
+	}
+
+	bool ScriptEngine::LoadCoreAssembly()
+	{
+		return LoadCoreAssemblyAndInitializeScriptGlue("DotNet/Shark-ScriptCore.dll", m_LoadContext, &m_CoreAssembly);
+	}
+
+	bool ScriptEngine::LoadCoreAssemblyFromAssets()
+	{
+		const auto coreAssemblyPath = std::filesystem::path(m_ProjectConfig->GetScriptModulePath()).replace_filename("Shark-ScriptCore.dll");
+		return LoadCoreAssemblyAndInitializeScriptGlue(coreAssemblyPath.string(), m_LoadContext, &m_CoreAssembly);
+	}
+
+	bool ScriptEngine::LoadAppAssembly()
 	{
 		SK_PROFILE_FUNCTION();
+		if (!m_CoreAssembly)
+		{
+			SK_CORE_ERROR_TAG(Log::Tag::Scripting, "Shark-ScriptCore must be loaded before loading the app assembly");
+			return false;
+		}
 
-		auto assemblyPath = m_ProjectConfig->GetScriptModulePath();
-		
+		const auto assemblyPath = m_ProjectConfig->GetScriptModulePath();
 		m_AppAssembly = &m_LoadContext.LoadAssembly(assemblyPath);
 		SK_CORE_DEBUG_TAG(Log::Tag::Scripting, "App assembly loaded with status {}", m_AppAssembly->GetLoadStatus());
 
-		BuildScriptCache();
-		
-		switch (m_AppAssembly->GetLoadStatus())
+		if (m_AppAssembly->GetLoadStatus() == Coral::AssemblyLoadStatus::Success)
 		{
-			case Coral::AssemblyLoadStatus::Success:
-				SK_USER_INFO("App assembly loaded");
-				break;
-
-			case Coral::AssemblyLoadStatus::FileNotFound:
-			case Coral::AssemblyLoadStatus::FileLoadFailure:
-			case Coral::AssemblyLoadStatus::InvalidFilePath:
-			case Coral::AssemblyLoadStatus::InvalidAssembly:
-			case Coral::AssemblyLoadStatus::UnknownError:
-				SK_USER_WARNING("Failed to load app assembly\nStatus: {}", m_AppAssembly->GetLoadStatus());
-				break;
+			BuildScriptCache();
+			return true;
 		}
+
+		return false;
+	}
+
+	auto ScriptEngine::GetCoreLoadStatus() const -> Coral::AssemblyLoadStatus
+	{
+		if (!m_CoreAssembly)
+			return Coral::AssemblyLoadStatus::UnknownError;
+		return m_CoreAssembly->GetLoadStatus();
+	}
+
+	auto ScriptEngine::GetAppLoadStatus() const -> Coral::AssemblyLoadStatus
+	{
+		if (!m_AppAssembly)
+			return Coral::AssemblyLoadStatus::UnknownError;
+		return m_AppAssembly->GetLoadStatus();
 	}
 
 	bool ScriptEngine::IsValidScriptID(uint64_t scriptID)

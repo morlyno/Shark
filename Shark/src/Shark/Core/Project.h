@@ -64,7 +64,7 @@ namespace Shark {
 		static Ref<RuntimeAssetManager> GetRuntimeAssetManager();
 
 		static Ref<ScriptEngine> GetScriptEngine();
-		static void RestartScriptEngine(bool loadAppAssembly = true);
+		static void SetScriptEngine(RefArg<ScriptEngine> scriptEngine);
 
 		static const std::string& GetName() { return s_ActiveConfig->Name; }
 		static std::filesystem::path GetProjectFilePath() { return s_ActiveConfig->GetProjectFilepath(); }

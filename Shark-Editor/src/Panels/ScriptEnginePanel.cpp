@@ -7,8 +7,11 @@
 #include "Shark/Scripting/ScriptTypes.h"
 
 #include "Shark/UI/UICore.h"
+#include "Shark/UI/Controls.h"
 #include "Shark/UI/Widgets.h"
 #include "Shark/UI/EditorResources.h"
+
+#include "ScriptEngineManager.h"
 
 #include <Coral/Assembly.hpp>
 
@@ -24,7 +27,8 @@ namespace Shark {
 	//   - ...	   |     - name, id, fields
 	//
 
-	ScriptEnginePanel::ScriptEnginePanel()
+	ScriptEnginePanel::ScriptEnginePanel(ScriptEngineManager& manager)
+		: m_Manager(manager)
 	{
 
 	}
@@ -129,23 +133,14 @@ namespace Shark {
 
 	void ScriptEnginePanel::DrawSettings()
 	{
-		if (ImGui::Button("Reload"))
-		{
-			Project::RestartScriptEngine();
-		}
+		UI::ScopedStyle spacing(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding + ImVec2(10, 0));
 
-		if (ImGui::Button("Shutdown and load core"))
-		{
-			Project::RestartScriptEngine(false);
-		}
-
-		auto& scriptEngine = ScriptEngine::Get();
-		if (UI::ScopedDisabled disabled(scriptEngine.AppAssemblyLoaded());
-			ImGui::Button("Load App"))
-		{
-			scriptEngine.LoadAppAssembly();
-		}
-
+		UI::BeginControlsGrid();
+		UI::ControlButton("Reload",            [this]() { m_Manager.ReloadActiveScriptEngine(); });
+		UI::ControlButton("Reload (dev)",      [this]() { m_Manager.ReloadActiveScriptEngine(true); });
+		UI::ControlButton("Open IDE",          [this]() { m_Manager.OpenIDE(); });
+		UI::ControlButton("Generate Solution", [this]() { m_Manager.GenerateSolution(); });
+		UI::EndControlsGrid();
 	}
 
 	void ScriptEnginePanel::DrawScript()

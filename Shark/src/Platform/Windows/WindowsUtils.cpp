@@ -294,7 +294,7 @@ namespace Shark {
 		return Execute(specs);
 	}
 
-	bool Platform::Execute(const ExecuteSpecs& specs)
+	bool Platform::Execute(const ExecuteSpecs& specs, std::error_code* outError)
 	{
 		if (!std::filesystem::exists(specs.Target))
 			return false;
@@ -319,6 +319,10 @@ namespace Shark {
 		{
 			DWORD lastError = GetLastError();
 			SK_CORE_ERROR_TAG(Log::Tag::Windows, "ShellExectueExW Failed! {}", std::system_category().message(lastError));
+
+			if (outError)
+				*outError = std::error_code(lastError, std::system_category());
+
 			return false;
 		}
 

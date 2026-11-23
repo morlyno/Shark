@@ -59,7 +59,7 @@ namespace Shark {
 		static void SetThreadName(const std::string& name);
 
 		static bool Execute(ExecuteVerb verb, const std::filesystem::path& executablePath, bool waitUntilFinished = false);
-		static bool Execute(const ExecuteSpecs& specs);
+		static bool Execute(const ExecuteSpecs& specs, std::error_code* outError = nullptr);
 
 		static bool CreateFile(const std::filesystem::path& filePath, bool createAllways);
 		static bool CreateFile(const std::filesystem::path& filePath, bool createAllways, std::string& errorMsg);

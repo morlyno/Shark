@@ -376,4 +376,13 @@ namespace Shark::UI {
 		return ControlAsset(label, assetType, handle, args);
 	}
 
+	bool ControlButton(std::string_view label, std::string_view button)
+	{
+		return Control(label, [button]()
+		{
+			ImGui::SetNextItemWidth(-1.0f);
+			return ImGui::Button(button.data());
+		});
+	}
+
 }

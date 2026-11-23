@@ -14,6 +14,7 @@
 
 #include "Shark/Scene/Components.h"
 #include "Shark/Scene/Prefab.h"
+#include "Shark/Scripting/ScriptHost.h"
 #include "Shark/Scripting/ScriptEngine.h"
 
 #include "Shark/Serialization/ProjectSerializer.h"
@@ -55,6 +56,7 @@
 #include "Shark/Debug/Profiler.h"
 
 #include <glm/gtc/type_ptr.hpp>
+
 #include <ranges>
 
 namespace Shark {
@@ -94,7 +96,11 @@ namespace Shark {
 	}
 
 	EditorLayer::EditorLayer(const std::filesystem::path& startupProject)
-		: Layer("EditorLayer"), m_StartupProject(startupProject), m_EditorCamera(45.0f, 1280.0f, 720, 0.1f, 1000.0f)
+		:
+		Layer("EditorLayer"),
+		m_StartupProject(startupProject),
+		m_EditorCamera(45.0f, 1280.0f, 720, 0.1f, 1000.0f),
+		m_ScriptEngineReloadModalID(UI::GenerateUniqueID())
 	{
 	}
 
@@ -105,6 +111,11 @@ namespace Shark {
 	void EditorLayer::OnAttach()
 	{
 		SK_PROFILE_FUNCTION();
+
+		m_ScriptEngineManager.RegisterReloadRequired([this]()
+		{
+			ImGui::OpenPopup(m_ScriptEngineReloadModalID);
+		});
 
 		Window& window = Application::Get().GetWindow();
 		window.SetTitlebarHitTestCallback([this](int x, int y, bool& outHit) { outHit = m_TitlebarHovered; });
@@ -161,7 +172,7 @@ namespace Shark {
 		m_PanelManager->AddPanel<EditorConsolePanel>(PanelCategory::View, "Console", true);
 		m_PanelManager->AddPanel<ShadersPanel>(PanelCategory::View, "Shaders", false);
 		m_PanelManager->AddPanel<PhysicsDebugPanel>(PanelCategory::View, "Physics Debug", false);
-		m_PanelManager->AddPanel<ScriptEnginePanel>(PanelCategory::View, "Script Engine", false);
+		m_PanelManager->AddPanel<ScriptEnginePanel>(PanelCategory::View, "Script Engine", false, m_ScriptEngineManager);
 		m_PanelManager->AddPanel<SceneRendererPanel>(PanelCategory::View, "Scene Renderer", true);
 		m_PanelManager->AddPanel<StatisticsPanel>(PanelCategory::View, "Statistics", false);
 		m_PanelManager->AddPanel<ECSDebugPanel>(PanelCategory::View, "ECS Debug", false, nullptr);
@@ -219,7 +230,7 @@ namespace Shark {
 
 		m_TimeStep = ts;
 
-		ReloadScriptEngineIfNeeded();
+		m_ScriptEngineManager.CheckForUpdates();
 
 		if (m_ActiveScene)
 		{
@@ -558,6 +569,7 @@ namespace Shark {
 		UI_CreateMeshAsset();
 		UI_CreateProjectModal();
 		UI_ShowKeyStates();
+		UI_ShowReloadScriptsModal();
 
 		m_PanelManager->OnImGuiRender();
 		
@@ -832,20 +844,33 @@ namespace Shark {
 
 		if (ImGui::BeginMenu("Script"))
 		{
-			if (ImGui::MenuItem("Reload", nullptr, false, m_SceneState == SceneState::Edit))
+			if (ImGui::BeginMenu("Build"))
 			{
-				//ScriptEngine::ScheduleReload();
-				// #TODO(moro): should this happen here
-				Project::RestartScriptEngine();
+				if (ImGui::MenuItem("Debug"))
+					m_ScriptEngineManager.BuildAppAssembly(*Project::GetActive(), false);
+
+				if (ImGui::MenuItem("Release"))
+					m_ScriptEngineManager.BuildAppAssembly(*Project::GetActive(), true);
+
+				ImGui::EndMenu();
 			}
+
+			if (ImGui::MenuItem("Reload", nullptr, false, m_SceneState == SceneState::Edit))
+				m_ScriptEngineManager.ReloadActiveScriptEngine(false); // #TODO(moro): should this happen here
+			
+			if (ImGui::MenuItem("Reload (dev)", nullptr, false, m_SceneState == SceneState::Edit))
+				m_ScriptEngineManager.ReloadActiveScriptEngine(true); // #TODO(moro): should this happen here
 
 			ImGui::Separator();
 
 			if (ImGui::MenuItem("Run Setup"))
-				RunScriptSetup();
+				m_ScriptEngineManager.GenerateSolution();
 
 			if (ImGui::MenuItem("Open IDE"))
-				OpenIDE();
+				m_ScriptEngineManager.OpenIDE();
+
+			if (ImGui::MenuItem("Open IDE (dev)"))
+				m_ScriptEngineManager.OpenIDE(true, true);
 
 			ImGui::EndMenu();
 		}
@@ -1649,6 +1674,34 @@ namespace Shark {
 		ImGui::End();
 	}
 
+	void EditorLayer::UI_ShowReloadScriptsModal()
+	{
+		if (ImGui::BeginPopupModalEx(m_ScriptEngineReloadModalID, "Reload Scripts", nullptr, ImGuiWindowFlags_Modal))
+		{
+			ImGui::Text("Script assembly changed");
+
+			ImGui::BeginVertical("Padding", ImGui::GetContentRegionAvail());
+			ImGui::Spring();
+			ImGui::BeginHorizontal("Confirm");
+			ImGui::Spring();
+			if (ImGui::Button("Reload"))
+			{
+				m_ScriptEngineManager.ReloadActiveScriptEngine(false);
+				ImGui::CloseCurrentPopup();
+			}
+
+			if (ImGui::Button("Reload (dev)"))
+			{
+				m_ScriptEngineManager.ReloadActiveScriptEngine(true);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndHorizontal();
+			ImGui::EndVertical();
+
+			ImGui::EndPopup();
+		}
+	}
+
 	void EditorLayer::UpdateMainWindow()
 	{
 	}
@@ -1898,8 +1951,6 @@ namespace Shark {
 		OnSceneStateChanged(m_EditorScene);
 		SelectionManager::ClearContext(m_RuntimeScene->GetID());
 		m_RuntimeScene = nullptr;
-
-		Project::RestartScriptEngine();
 	}
 
 	void EditorLayer::OnSimulationPlay()
@@ -1963,13 +2014,17 @@ namespace Shark {
 		if (Project::GetActive())
 			CloseProject();
 
+		if (!FileSystem::Exists(config->GetScriptModulePath()))
+		{
+			m_ScriptEngineManager.BuildAppAssembly(*config, true);
+		}
+
 		Project::SetActive(config);
 		AssetSerializer::RegisterSerializer(AssetType::AnimationGraph, Scope<EditorAnimationGraphSerializer>::Create());
 
 		if (FileSystem::Exists(Project::GetActive()->GetScriptModulePath()))
 		{
-			ScriptEngine::Get().LoadAppAssembly();
-			m_ScriptEngineLastModifiedTime = FileSystem::GetLastWriteTime(Project::GetActive()->GetScriptModulePath());
+			m_ScriptEngineManager.LoadScriptAssemblies(ScriptEngine::Get(), false);
 		}
 
 		auto& settings = EditorSettings::Get();
@@ -2077,25 +2132,6 @@ namespace Shark {
 		FileSystem::WriteString(premakeFilePath, premakeTemplate);
 	}
 
-	void EditorLayer::RunScriptSetup()
-	{
-		ExecuteSpecs specs;
-		specs.Target = fmt::format(L"{}/Premake/premake5.exe", Project::GetActiveDirectory());
-		// vs2022 doesn't work for some reason but vs2019 still generates vs2022 solution
-		auto sharkDir = std::filesystem::current_path().parent_path();
-		specs.Params = L"vs2019";
-		specs.WaitUntilFinished = true;
-		specs.WorkingDirectory = Project::GetActiveDirectory();
-		specs.InterhitConsole = true;
-		Platform::Execute(specs);
-	}
-
-	void EditorLayer::OpenIDE()
-	{
-		auto solutionPath = fmt::format("{}/{}.sln", Project::GetActiveDirectory(), Project::GetName());
-		Platform::Execute(ExecuteVerb::Run, solutionPath);
-	}
-
 	void EditorLayer::UpdateWindowTitle()
 	{
 		SK_PROFILE_FUNCTION();
@@ -2112,23 +2148,6 @@ namespace Shark {
 
 		std::string title = fmt::format("{} ({}) - Shark-Editor - {} {} ({}) - {}", sceneFilePath, sceneName, Platform::GetPlatformName(), Platform::GetArchitecture(), Platform::GetConfiguration(), Renderer::GetDeviceManager()->GetGraphicsAPI());
 		Application::Get().GetWindow().SetTitle(title);
-	}
-
-	void EditorLayer::ReloadScriptEngineIfNeeded()
-	{
-		if (m_SceneState != SceneState::Edit)
-			return;
-
-		auto scriptModulePath = Project::GetActive()->GetScriptModulePath();
-		if (FileSystem::Exists(scriptModulePath))
-		{
-			uint64_t scriptEngineLastModified = FileSystem::GetLastWriteTime(scriptModulePath);
-			if (scriptEngineLastModified != m_ScriptEngineLastModifiedTime)
-			{
-				Project::RestartScriptEngine();
-				m_ScriptEngineLastModifiedTime = scriptEngineLastModified;
-			}
-		}
 	}
 
 }
