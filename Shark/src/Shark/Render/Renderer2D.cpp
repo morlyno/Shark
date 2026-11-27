@@ -69,12 +69,12 @@ namespace Shark {
 			FrameBufferSpecification framebufferSpecification;
 			framebufferSpecification.Width = m_Specifications.Width;
 			framebufferSpecification.Height = m_Specifications.Height;
-			framebufferSpecification.Attachments = { ImageFormat::RGBA32F, ImageFormat::RED32SI };
+			framebufferSpecification.Attachments = { ImageFormat::RGBA32F, ImageFormat::RED32UI };
 			framebufferSpecification.DepthAttachment = ImageFormat::Depth32;
-			framebufferSpecification.ClearColorOnLoad = false;
-			framebufferSpecification.ClearColor = { 0.1f, 0.1f, 0.1f, 1.0f };
+			framebufferSpecification.ClearColorOnLoad(false);
+			framebufferSpecification.ClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
 			framebufferSpecification.DebugName = "Renderer2D-Main";
-			framebufferSpecification.IndipendendClearColor[1] = { -1.0f, -1.0f, -1.0f, -1.0f };
+			framebufferSpecification.Attachments[1].ClearColor = { ~0u, ~0u, ~0u, ~0u };
 			targetFramebuffer = FrameBuffer::Create(framebufferSpecification);
 		}
 
@@ -84,7 +84,7 @@ namespace Shark {
 			{ VertexDataType::Float2, "TexCoord" },
 			{ VertexDataType::Int, "TexIndex" },
 			{ VertexDataType::Float2, "TilingFactor" },
-			{ VertexDataType::Int, "ID" }
+			{ VertexDataType::UInt, "ID" }
 		};
 
 		VertexLayout circleVertexLayout = {
@@ -93,7 +93,7 @@ namespace Shark {
 			{ VertexDataType::Float4, "Color" },
 			{ VertexDataType::Float, "Thickness" },
 			{ VertexDataType::Float, "Fade" },
-			{ VertexDataType::Int, "ID" }
+			{ VertexDataType::UInt, "ID" }
 		};
 
 		VertexLayout lineVertexLayout = {
@@ -197,7 +197,7 @@ namespace Shark {
 				{ VertexDataType::Float3, "Position" },
 				{ VertexDataType::Float4, "Color" },
 				{ VertexDataType::Float2, "TexCoord" },
-				{ VertexDataType::Int, "ID" }
+				{ VertexDataType::UInt, "ID" }
 			};
 			pipelineSpec.DebugName = "Renderer2D-Text";
 			pipelineSpec.DepthEnabled = m_Specifications.UseDepthTesting;
@@ -303,22 +303,22 @@ namespace Shark {
 		m_Active = false;
 	}
 
-	void Renderer2D::DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawQuad({ position.x, position.y, 0.0f }, { scaling.x, scaling.y, 1.0f }, color, id);
 	}
 
-	void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawQuad(position, scaling, Renderer::GetWhiteTexture(), glm::vec2(1.0f), color, id);
 	}
 
-	void Renderer2D::DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, int id)
+	void Renderer2D::DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, uint32_t id)
 	{
 		DrawQuad({ position.x, position.y, 0.0f }, { scaling.x, scaling.y, 1.0f }, texture, tilingfactor, tintcolor, id);
 	}
 
-	void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, int id)
+	void Renderer2D::DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -327,22 +327,22 @@ namespace Shark {
 		DrawQuad(transform, texture, tilingfactor, tintcolor, id);
 	}
 
-	void Renderer2D::DrawRotatedQuad(const glm::vec2& position, float rotation, const glm::vec2& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRotatedQuad(const glm::vec2& position, float rotation, const glm::vec2& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawRotatedQuad({ position.x, position.y, 0.0f }, { 0.0f, 0.0f, rotation }, { scaling.x, scaling.y, 1.0f }, color, id);
 	}
 
-	void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawRotatedQuad(position, rotation, scaling, Renderer::GetWhiteTexture(), glm::vec2(1.0f), color, id);
 	}
 
-	void Renderer2D::DrawRotatedQuad(const glm::vec2& position, float rotation, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, int id)
+	void Renderer2D::DrawRotatedQuad(const glm::vec2& position, float rotation, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, uint32_t id)
 	{
 		DrawRotatedQuad({ position.x, position.y, 0.0f }, { 0.0f, 0.0f, rotation }, { scaling.x, scaling.y, 1.0f }, texture, tilingfactor, tintcolor, id);
 	}
 
-	void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, int id)
+	void Renderer2D::DrawRotatedQuad(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor, const glm::vec4& tintcolor, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -352,12 +352,12 @@ namespace Shark {
 		DrawQuad(transform, texture, tilingfactor, tintcolor, id);
 	}
 
-	void Renderer2D::DrawQuad(const glm::mat4& transform, const glm::vec4& color, int id)
+	void Renderer2D::DrawQuad(const glm::mat4& transform, const glm::vec4& color, uint32_t id)
 	{
 		DrawQuad(transform, Renderer::GetWhiteTexture(), glm::vec2(1.0f), color, id);
 	}
 
-	void Renderer2D::DrawQuad(const glm::mat4& transform, Ref<Texture2D> texture, const glm::vec2& tilingfactor, const glm::vec4& color, int id)
+	void Renderer2D::DrawQuad(const glm::mat4& transform, Ref<Texture2D> texture, const glm::vec2& tilingfactor, const glm::vec4& color, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 
@@ -388,12 +388,12 @@ namespace Shark {
 		m_Statistics.IndexCount += 6;
 	}
 
-	void Renderer2D::DrawFilledCircle(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, float thickness, float fade, int id)
+	void Renderer2D::DrawFilledCircle(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, float thickness, float fade, uint32_t id)
 	{
 		DrawFilledCircle({ position.x, position.y, 0.0f }, { scaling.x, scaling.y, 1.0f }, color, thickness, fade, id);
 	}
 
-	void Renderer2D::DrawFilledCircle(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, float thickness, float fade, int id)
+	void Renderer2D::DrawFilledCircle(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, float thickness, float fade, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -402,7 +402,7 @@ namespace Shark {
 		DrawFilledCircle(transform, color, thickness, fade, id);
 	}
 
-	void Renderer2D::DrawFilledCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, float thickness, float fade, int id)
+	void Renderer2D::DrawFilledCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, float thickness, float fade, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -412,7 +412,7 @@ namespace Shark {
 		DrawFilledCircle(transform, color, thickness, fade, id);
 	}
 
-	void Renderer2D::DrawFilledCircle(const glm::mat4& transform, const glm::vec4& color, float thickness, float fade, int id)
+	void Renderer2D::DrawFilledCircle(const glm::mat4& transform, const glm::vec4& color, float thickness, float fade, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 
@@ -438,7 +438,7 @@ namespace Shark {
 		m_Statistics.IndexCount += 6;
 	}
 
-	void Renderer2D::DrawCircle(const glm::vec2& position, float radius, const glm::vec4& color, int id)
+	void Renderer2D::DrawCircle(const glm::vec2& position, float radius, const glm::vec4& color, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), glm::vec3(position, 0.0f)) *
@@ -447,7 +447,7 @@ namespace Shark {
 		DrawCircle(transform, color, id);
 	}
 
-	void Renderer2D::DrawCircle(const glm::vec3& position, const glm::vec3& rotation, float radius, const glm::vec4& color, int id)
+	void Renderer2D::DrawCircle(const glm::vec3& position, const glm::vec3& rotation, float radius, const glm::vec4& color, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -457,7 +457,7 @@ namespace Shark {
 		DrawCircle(transform, color, id);
 	}
 
-	void Renderer2D::DrawCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scale, const glm::vec4& color, int id)
+	void Renderer2D::DrawCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scale, const glm::vec4& color, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -467,7 +467,7 @@ namespace Shark {
 		DrawCircle(transform, color, id);
 	}
 
-	void Renderer2D::DrawCircle(const glm::mat4& transform, const glm::vec4& color, int id)
+	void Renderer2D::DrawCircle(const glm::mat4& transform, const glm::vec4& color, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 		for (uint32_t i = 0; i < m_CircleVertexPositions.size() - 1; i++)
@@ -481,12 +481,12 @@ namespace Shark {
 		DrawLine(p0, p1, color, id);
 	}
 
-	void Renderer2D::DrawLine(const glm::vec2& pos0, const glm::vec2& pos1, const glm::vec4& color, int id)
+	void Renderer2D::DrawLine(const glm::vec2& pos0, const glm::vec2& pos1, const glm::vec4& color, uint32_t id)
 	{
 		DrawLine({ pos0.x, pos0.y, 0.0f }, { pos1.x, pos1.y, 0.0f }, color, id);
 	}
 
-	void Renderer2D::DrawLine(const glm::vec3& pos0, const glm::vec3& pos1, const glm::vec4& color, int id)
+	void Renderer2D::DrawLine(const glm::vec3& pos0, const glm::vec3& pos1, const glm::vec4& color, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 
@@ -501,18 +501,18 @@ namespace Shark {
 		memory->Color = color;
 
 		m_LineVertexCount += 2;
-		
+
 		m_Statistics.LineCount++;
 		m_Statistics.VertexCount += 2;
 	}
 
 
-	void Renderer2D::DrawRect(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRect(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawRect({ position.x, position.y, 0.0f }, { scaling.x, scaling.y, 1.0f }, color, id);
 	}
 
-	void Renderer2D::DrawRect(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRect(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -521,12 +521,12 @@ namespace Shark {
 		DrawRect(transform, color, id);
 	}
 
-	void Renderer2D::DrawRect(const glm::vec2& position, float rotation, const glm::vec2& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRect(const glm::vec2& position, float rotation, const glm::vec2& scaling, const glm::vec4& color, uint32_t id)
 	{
 		DrawRect({ position.x, position.y, 0.0f }, { 0.0f, 0.0f, rotation }, { scaling.x, scaling.y, 1.0f }, color, id);
 	}
 
-	void Renderer2D::DrawRect(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, int id)
+	void Renderer2D::DrawRect(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, uint32_t id)
 	{
 		const glm::mat4 transform =
 			glm::translate(glm::mat4(1), position) *
@@ -536,7 +536,7 @@ namespace Shark {
 		DrawRect(transform, color, id);
 	}
 
-	void Renderer2D::DrawRect(const glm::mat4& transform, const glm::vec4& color, int id)
+	void Renderer2D::DrawRect(const glm::mat4& transform, const glm::vec4& color, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 
@@ -551,7 +551,7 @@ namespace Shark {
 		DrawLine(p3, p0, color, id);
 	}
 
-	void Renderer2D::DrawString(const std::string& string, Ref<Font> font, const glm::mat4& transform, float kerning, float lineSpacing, const glm::vec4& color, int id)
+	void Renderer2D::DrawString(const std::string& string, Ref<Font> font, const glm::mat4& transform, float kerning, float lineSpacing, const glm::vec4& color, uint32_t id)
 	{
 		SK_CORE_VERIFY(m_Active);
 

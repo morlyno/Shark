@@ -9,6 +9,7 @@ namespace Shark {
 		None = 0,
 		Float, Float2, Float3, Float4,
 		Int, Int2, Int3, Int4,
+		UInt, UInt2, UInt3, UInt4,
 		Bool
 	};
 
@@ -24,6 +25,10 @@ namespace Shark {
 			case VertexDataType::Int2:    return 4 * 2;
 			case VertexDataType::Int3:    return 4 * 3;
 			case VertexDataType::Int4:    return 4 * 4;
+			case VertexDataType::UInt:     return 4 * 1;
+			case VertexDataType::UInt2:    return 4 * 2;
+			case VertexDataType::UInt3:    return 4 * 3;
+			case VertexDataType::UInt4:    return 4 * 4;
 			case VertexDataType::Bool:    return 4 * 1;
 		}
 

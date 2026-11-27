@@ -77,7 +77,7 @@ namespace Shark {
 	void SceneRenderer::SetClearColor(const glm::vec4& clearColor)
 	{
 		m_ClearColor = clearColor;
-		m_GeometryPass->GetTargetFramebuffer()->SetClearColor(clearColor);
+		//m_GeometryPass->GetTargetFramebuffer()->SetClearColor(clearColor);
 	}
 
 	void SceneRenderer::BeginScene(Ref<Scene> scene, const SceneRendererCamera& camera)
@@ -179,7 +179,7 @@ namespace Shark {
 		m_Scene = nullptr;
 	}
 
-	void SceneRenderer::SubmitMesh(Ref<Mesh> mesh, Ref<MeshSource> meshSource, uint32_t submeshIndex, Ref<PBRMaterial> material, const glm::mat4& transform, std::span<const glm::mat4> boneTransforms, UUID contextID, bool isSelected, int id)
+	void SceneRenderer::SubmitMesh(Ref<Mesh> mesh, Ref<MeshSource> meshSource, uint32_t submeshIndex, Ref<PBRMaterial> material, const glm::mat4& transform, std::span<const glm::mat4> boneTransforms, UUID contextID, bool isSelected, uint32_t id)
 	{
 		SK_CORE_VERIFY(mesh);
 		SK_CORE_VERIFY(material);
@@ -382,7 +382,7 @@ namespace Shark {
 			MeshPushConstant pcMesh;
 			pcMesh.Transform = mesh.Transform;
 			pcMesh.ID = mesh.ID;
-			Renderer::RenderSubmesh(m_CommandBuffer, m_GeometryPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, mesh.Material->GetMaterial(), false, pcMesh | AsBuffer);
+			Renderer::RenderSubmesh(m_CommandBuffer, m_GeometryPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, mesh.Material->GetMaterial(), false, pcMesh);
 
 			m_Statistics.DrawCalls++;
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
@@ -403,7 +403,7 @@ namespace Shark {
 			pcMesh.ID = mesh.ID;
 			pcMesh.BoneBase = m_MeshBoneTransforms.at(mesh.ContextID).BaseIndex;
 			pcMesh.BoneStride = m_MeshBoneTransforms.at(mesh.ContextID).Stride;
-			Renderer::RenderSubmesh(m_CommandBuffer, m_GeometryAnimatedPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, mesh.Material->GetMaterial(), true, pcMesh | AsBuffer);
+			Renderer::RenderSubmesh(m_CommandBuffer, m_GeometryAnimatedPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, mesh.Material->GetMaterial(), true, pcMesh);
 
 			m_Statistics.DrawCalls++;
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
@@ -464,7 +464,10 @@ namespace Shark {
 
 		m_CommandBuffer->BeginTimer("SkyboxPass");
 		Renderer::BeginRenderPass(m_CommandBuffer, m_SkyboxPass);
-		Renderer::RenderCube(m_CommandBuffer, m_SkyboxPipeline, nullptr);
+		if (m_Options.Skybox)
+		{
+			Renderer::RenderCube(m_CommandBuffer, m_SkyboxPipeline, nullptr);
+		}
 		Renderer::EndRenderPass(m_CommandBuffer, m_SkyboxPass);
 		m_CommandBuffer->EndTimer();
 	}
@@ -545,10 +548,11 @@ namespace Shark {
 		mainFBSpecification.DebugName = "Geometry";
 		mainFBSpecification.Width = specification.Width;
 		mainFBSpecification.Height = specification.Height;
-		mainFBSpecification.Attachments = { ImageFormat::RGBA32F, ImageFormat::RED32SI };
+		mainFBSpecification.Attachments = { ImageFormat::RGBA32F, ImageFormat::RED32UI };
 		mainFBSpecification.DepthAttachment = ImageFormat::Depth32;
-		mainFBSpecification.ClearColor = m_ClearColor;
-		mainFBSpecification.IndipendendClearColor[1] = std::numeric_limits<uint32_t>::max();
+		mainFBSpecification.ClearOnLoad(true);
+		mainFBSpecification.Attachments[0].ClearColor = m_ClearColor;
+		mainFBSpecification.Attachments[1].ClearColor = glm::uvec4(~0u);
 
 		if (specification.IsSwapchainTarget)
 		{
@@ -559,14 +563,10 @@ namespace Shark {
 #endif
 		}
 
-		Ref<FrameBuffer> clearFramebuffer = FrameBuffer::Create(mainFBSpecification);
-		mainFBSpecification.ClearColorOnLoad = false;
-		mainFBSpecification.ClearDepthOnLoad = false;
-		mainFBSpecification.ExistingImages[0] = clearFramebuffer->GetImage(0);
-		mainFBSpecification.ExistingImages[1] = clearFramebuffer->GetImage(1);
-		mainFBSpecification.ExistingDepthImage = clearFramebuffer->GetDepthImage();
-		Ref<FrameBuffer> loadFramebuffer = FrameBuffer::Create(mainFBSpecification);
-		
+		auto mainFramebuffer = FrameBuffer::Create(mainFBSpecification);
+		auto loadFramebuffer = mainFramebuffer->GetLoadFramebuffer();
+		const auto& framebufferInfo = mainFramebuffer->GetFramebufferInfo();
+
 		// Mesh
 		{
 			PipelineSpecification specification;
@@ -574,7 +574,7 @@ namespace Shark {
 			specification.Layout = layout;
 			specification.DebugName = "PBR";
 			specification.WireFrame = false;
-			m_GeometryPipeline = Pipeline::Create(specification, loadFramebuffer->GetFramebufferInfo());
+			m_GeometryPipeline = Pipeline::Create(specification, framebufferInfo);
 
 			RenderPassSpecification renderPassSpecification;
 			renderPassSpecification.Shader = specification.Shader;
@@ -632,7 +632,7 @@ namespace Shark {
 
 			RenderPassSpecification renderPassSpecification;
 			renderPassSpecification.Shader = pipelineSpecification.Shader;
-			renderPassSpecification.TargetFramebuffer = clearFramebuffer;
+			renderPassSpecification.TargetFramebuffer = mainFramebuffer;
 			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
 			m_SkyboxPass = RenderPass::Create(renderPassSpecification);
 			m_SkyboxPass->SetInput("u_EnvironmentMap", Renderer::GetBlackTextureCube());
@@ -650,9 +650,8 @@ namespace Shark {
 			framebufferSpecification.Attachments = { ImageFormat::RGBA32F };
 			framebufferSpecification.DepthAttachment = ImageFormat::Depth32;
 			framebufferSpecification.DebugName = "Selected Geometry";
-			framebufferSpecification.ClearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
-			framebufferSpecification.ClearDepthValue = 1.0f;
-			framebufferSpecification.ClearStencilValue = 0;
+			framebufferSpecification.ClearOnLoad(true);
+			framebufferSpecification.ClearColor({ 0.0f, 0.0f, 0.0f, 0.0f });
 			auto framebuffer = FrameBuffer::Create(framebufferSpecification);
 
 			PipelineSpecification pipelineSpecification;
@@ -702,10 +701,9 @@ namespace Shark {
 			framebufferSpecification.Attachments = { ImageFormat::RGBA32F, ImageFormat::RED32SI };
 			framebufferSpecification.DepthAttachment = ImageFormat::Depth32;
 
-			framebufferSpecification.ExistingImages[1] = m_GeometryPass->GetOutput(1);
-			framebufferSpecification.ExistingDepthImage = m_GeometryPass->GetDepthOutput();
-			framebufferSpecification.ClearColorOnLoad = false;
-			framebufferSpecification.ClearDepthOnLoad = false;
+			framebufferSpecification.Attachments[1].ExistingImage = m_GeometryPass->GetOutput(1);
+			framebufferSpecification.DepthAttachment.ExistingImage = m_GeometryPass->GetDepthOutput();
+			framebufferSpecification.ClearOnLoad(false);
 			framebufferSpecification.DebugName = "Composite";
 			auto framebuffer = FrameBuffer::Create(framebufferSpecification);
 
@@ -736,7 +734,7 @@ namespace Shark {
 			framebufferSpecification.Width = m_Specification.Width;
 			framebufferSpecification.Height = m_Specification.Height;
 			framebufferSpecification.Attachments = { ImageFormat::RGBA32F };
-			framebufferSpecification.ClearColor = { 0.5f, 0.1f, 0.1f, 1.0f };
+			framebufferSpecification.Attachments[0].ClearColor = { 0.5f, 0.1f, 0.1f, 1.0f };
 			framebufferSpecification.DebugName = "Temporary";
 
 			for (uint32_t i = 0; i < 2; i++)
@@ -749,8 +747,8 @@ namespace Shark {
 			fbSpec.Width = m_Specification.Width;
 			fbSpec.Height = m_Specification.Height;
 			fbSpec.Attachments = { ImageFormat::RGBA32F };
-			fbSpec.ExistingImages[0] = m_CompositePass->GetOutput(0);
-			fbSpec.ClearColorOnLoad = false;
+			fbSpec.Attachments[0].ExistingImage = m_CompositePass->GetOutput(0);
+			fbSpec.Attachments[0].ClearOnLoad = false;
 			fbSpec.DebugName = "JumpFlood-Composite";
 			auto compositeFramebuffer = FrameBuffer::Create(fbSpec);
 

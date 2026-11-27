@@ -42,6 +42,7 @@ namespace Shark {
 			if (ImGui::TreeNodeEx("Settings", UI::DefaultHeaderFlags | ImGuiTreeNodeFlags_DefaultOpen))
 			{
 				UI::BeginControlsGrid();
+				UI::Control("Skybox", m_Renderer->GetOptions().Skybox);
 				UI::Control("JumpFlood", m_Renderer->GetOptions().JumpFlood);
 				UI::Control("Tonemap", m_Renderer->GetOptions().Tonemap);
 				UI::Control("Gamma (2.2)", m_Renderer->GetOptions().GammaCorrect);

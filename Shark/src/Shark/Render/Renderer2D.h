@@ -71,44 +71,44 @@ namespace Shark {
 		void BeginScene(const glm::mat4& viewProj);
 		void EndScene();
 
-		void DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, int id = -1);
-		void DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, int id = -1);
-		void DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, int id = -1);
-		void DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, int id = -1);
+		void DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawQuad(const glm::vec2& position, const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, uint32_t id = ~0u);
+		void DrawQuad(const glm::vec3& position, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, uint32_t id = ~0u);
 
-		void DrawRotatedQuad(const glm::vec2& position, float rotation,           const glm::vec2& scaling, const glm::vec4& color, int id = -1);
-		void DrawRotatedQuad(const glm::vec3& position, const glm::vec3& roation, const glm::vec3& scaling, const glm::vec4& color, int id = -1);
-		void DrawRotatedQuad(const glm::vec2& position, float rotation,           const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, int id = -1);
-		void DrawRotatedQuad(const glm::vec3& position, const glm::vec3& roation, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, int id = -1);
+		void DrawRotatedQuad(const glm::vec2& position, float rotation,           const glm::vec2& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawRotatedQuad(const glm::vec3& position, const glm::vec3& roation, const glm::vec3& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawRotatedQuad(const glm::vec2& position, float rotation,           const glm::vec2& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, uint32_t id = ~0u);
+		void DrawRotatedQuad(const glm::vec3& position, const glm::vec3& roation, const glm::vec3& scaling, const Ref<Texture2D>& texture, const glm::vec2& tilingfactor = glm::vec2(1.0f), const glm::vec4& tintcolor = { 1.0f, 1.0f, 1.0f, 1.0f }, uint32_t id = ~0u);
 
-		void DrawQuad(const glm::mat4& transform, const glm::vec4& color, int id = -1);
-		void DrawQuad(const glm::mat4& transform, Ref<Texture2D> texture, const glm::vec2& tilingfactor, const glm::vec4& color, int id = -1);
-
-
-		void DrawFilledCircle(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, int id = -1);
-		void DrawFilledCircle(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, int id = -1);
-		void DrawFilledCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, int id = -1);
-
-		void DrawFilledCircle(const glm::mat4& transform, const glm::vec4& color, float thickness, float fade, int id = -1);
-
-		void DrawCircle(const glm::vec2& position, float radius, const glm::vec4& color, int id = -1);
-		void DrawCircle(const glm::vec3& position, const glm::vec3& rotation, float radius, const glm::vec4& color, int id = -1);
-		void DrawCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scale, const glm::vec4& color, int id = -1);
-
-		void DrawCircle(const glm::mat4& transform, const glm::vec4& color, int id = -1);
+		void DrawQuad(const glm::mat4& transform, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawQuad(const glm::mat4& transform, Ref<Texture2D> texture, const glm::vec2& tilingfactor, const glm::vec4& color, uint32_t id = ~0u);
 
 
-		void DrawLine(const glm::vec2& pos0, const glm::vec2& pos1, const glm::vec4& color, int id = -1);
-		void DrawLine(const glm::vec3& pos0, const glm::vec3& pos1, const glm::vec4& color, int id = -1);
+		void DrawFilledCircle(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, uint32_t id = ~0u);
+		void DrawFilledCircle(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, uint32_t id = ~0u);
+		void DrawFilledCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, float thickness = 1.0f, float fade = 0.002f, uint32_t id = ~0u);
 
-		void DrawRect(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, int id = -1);
-		void DrawRect(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, int id = -1);
-		void DrawRect(const glm::vec2& position, float rotation,            const glm::vec2& scaling, const glm::vec4& color, int id = -1);
-		void DrawRect(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, int id = -1);
+		void DrawFilledCircle(const glm::mat4& transform, const glm::vec4& color, float thickness, float fade, uint32_t id = ~0u);
 
-		void DrawRect(const glm::mat4& transform, const glm::vec4& color, int id = -1);
+		void DrawCircle(const glm::vec2& position, float radius, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawCircle(const glm::vec3& position, const glm::vec3& rotation, float radius, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawCircle(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scale, const glm::vec4& color, uint32_t id = ~0u);
 
-		void DrawString(const std::string& string, Ref<Font> font, const glm::mat4& transform, float kerning, float lineSpacing, const glm::vec4& color, int id = -1);
+		void DrawCircle(const glm::mat4& transform, const glm::vec4& color, uint32_t id = ~0u);
+
+
+		void DrawLine(const glm::vec2& pos0, const glm::vec2& pos1, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawLine(const glm::vec3& pos0, const glm::vec3& pos1, const glm::vec4& color, uint32_t id = ~0u);
+
+		void DrawRect(const glm::vec2& position, const glm::vec2& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawRect(const glm::vec3& position, const glm::vec3& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawRect(const glm::vec2& position, float rotation,            const glm::vec2& scaling, const glm::vec4& color, uint32_t id = ~0u);
+		void DrawRect(const glm::vec3& position, const glm::vec3& rotation, const glm::vec3& scaling, const glm::vec4& color, uint32_t id = ~0u);
+
+		void DrawRect(const glm::mat4& transform, const glm::vec4& color, uint32_t id = ~0u);
+
+		void DrawString(const std::string& string, Ref<Font> font, const glm::mat4& transform, float kerning, float lineSpacing, const glm::vec4& color, uint32_t id = ~0u);
 
 		const Renderer2DSpecifications& GetSpecifications() const { return m_Specifications; }
 		const Statistics& GetStatistics() const { return m_Statistics; }
@@ -161,7 +161,7 @@ namespace Shark {
 			glm::vec2 Tex;
 			int TextureSlot;
 			glm::vec2 TilingFactor;
-			int ID;
+			uint32_t ID;
 		};
 
 		struct CircleVertex
@@ -171,7 +171,7 @@ namespace Shark {
 			glm::vec4 Color;
 			float Thickness;
 			float Fade;
-			int ID;
+			uint32_t ID;
 		};
 
 		struct LineVertex
@@ -185,7 +185,7 @@ namespace Shark {
 			glm::vec3 WorldPosition;
 			glm::vec4 Color;
 			glm::vec2 TexCoord;
-			int ID;
+			uint32_t ID;
 		};
 
 		struct CBCamera

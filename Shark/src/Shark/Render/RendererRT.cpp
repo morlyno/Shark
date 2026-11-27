@@ -105,33 +105,6 @@ namespace Shark::RT {
 			}
 		}
 
-		static void ClearFramebufferAttachments(nvrhi::ICommandList* commandList, Ref<FrameBuffer> framebuffer, bool isLoadClear)
-		{
-			auto fbHandle = framebuffer->GetHandle();
-			const auto& specification = framebuffer->GetSpecification();
-			const bool clearColor = !isLoadClear || specification.ClearColorOnLoad;
-			const bool clearDepth = !isLoadClear || specification.ClearDepthOnLoad;
-
-			if (clearDepth && framebuffer->HasDepthAtachment())
-			{
-				nvrhi::utils::ClearDepthStencilAttachment(commandList, fbHandle, specification.ClearDepthValue, specification.ClearStencilValue);
-			}
-
-			if (!clearColor)
-				return;
-
-			for (uint32_t i = 0; i < framebuffer->GetAttachmentCount(); i++)
-			{
-				const auto& attachment = fbHandle->getDesc().colorAttachments[i];
-				const auto& clearColor = framebuffer->GetClearColor(i);
-
-				if (nvrhi::getFormatInfo(attachment.texture->getDesc().format).kind == nvrhi::FormatKind::Integer)
-					commandList->clearTextureUInt(attachment.texture, attachment.subresources, clearColor.UInt);
-				else
-					commandList->clearTextureFloat(attachment.texture, attachment.subresources, clearColor.Float);
-			}
-		}
-
 	}
 
 	void BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, Ref<FrameBuffer> framebuffer, Ref<Shader> shader, bool expliciteClear)
@@ -139,12 +112,13 @@ namespace Shark::RT {
 		SK_PROFILE_SCOPED("Renderer - BeginRenderPass");
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[RT] BeginRenderPass '{}'", renderPass->GetSpecification().DebugName);
 
+		commandBuffer->SetGraphicsPass(renderPass);
+
 		auto commandList = commandBuffer->GetHandle();
 		commandList->beginMarker(renderPass->GetSpecification().DebugName.c_str());
+		commandList->beginRendering(framebuffer->GetHandle());
 
-		utils::ClearFramebufferAttachments(commandBuffer->GetHandle(), framebuffer, true);
-
-		nvrhi::GraphicsState& graphicsState = commandBuffer->GetGraphicsState();
+		auto& graphicsState = commandBuffer->GetGraphicsState();
 
 		graphicsState = nvrhi::GraphicsState();
 		graphicsState.framebuffer = framebuffer->GetHandle();
@@ -161,7 +135,10 @@ namespace Shark::RT {
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[RT] EndRenderPass '{}'", renderPass->GetSpecification().DebugName);
 
 		auto commandList = commandBuffer->GetHandle();
+		commandList->endRendering();
 		commandList->endMarker();
+
+		commandBuffer->SetGraphicsPass(nullptr);
 	}
 
 	void BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass, Ref<Shader> shader)
@@ -171,6 +148,8 @@ namespace Shark::RT {
 
 		auto commandList = commandBuffer->GetHandle();
 		commandList->beginMarker(computePass->GetSpecification().DebugName.c_str());
+
+		commandBuffer->SetComputePass(computePass);
 
 		nvrhi::ComputeState& computeState = commandBuffer->GetComputeState();
 		computeState = nvrhi::ComputeState();
@@ -183,6 +162,8 @@ namespace Shark::RT {
 	{
 		SK_PROFILE_SCOPED("Renderer - EndComputePass");
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[RT] EndComputePass '{}'", computePass->GetSpecification().DebugName);
+
+		commandBuffer->SetComputePass(nullptr);
 
 		auto commandList = commandBuffer->GetHandle();
 		commandList->endMarker();

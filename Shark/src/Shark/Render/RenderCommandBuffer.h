@@ -6,6 +6,11 @@
 #include <nvrhi/nvrhi.h>
 
 namespace Shark {
+	class RenderPass;
+	class ComputePass;
+}
+
+namespace Shark {
 
 	class RenderCommandBuffer : public RefCount
 	{
@@ -26,6 +31,9 @@ namespace Shark {
 		nvrhi::CommandQueue GetQueueType() const { return m_QueueType; }
 		nvrhi::GraphicsState& GetGraphicsState() { return m_GraphicsState; }
 		nvrhi::ComputeState& GetComputeState() { return m_ComputeState; }
+
+		void SetGraphicsPass(RefArg<RenderPass> pass);
+		void SetComputePass(RefArg<ComputePass> pass);
 
 		void BeginMarker(const char* name);
 		void EndMarker();
@@ -56,6 +64,9 @@ namespace Shark {
 		nvrhi::CommandListHandle m_CommandList;
 		nvrhi::GraphicsState m_GraphicsState;
 		nvrhi::ComputeState m_ComputeState;
+
+		Ref<RenderPass> m_GraphicsPass;
+		Ref<ComputePass> m_ComputePass;
 
 		using TimerMap = std::map<std::string, nvrhi::TimerQueryHandle, std::ranges::less>;
 

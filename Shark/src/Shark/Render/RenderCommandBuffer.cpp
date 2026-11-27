@@ -3,6 +3,8 @@
 
 #include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
+#include "Shark/Render/RenderPass.h"
+#include "Shark/Render/ComputePass.h"
 
 #include "Shark/Debug/Profiler.h"
 
@@ -163,6 +165,18 @@ namespace Shark {
 		deviceManager->ExecuteCommandList(m_CommandList, m_QueueType);
 
 		m_DoQuery = m_EnableQueries;
+	}
+
+	void RenderCommandBuffer::SetGraphicsPass(RefArg<RenderPass> pass)
+	{
+		SK_CORE_ASSERT(static_cast<bool>(m_GraphicsPass) != static_cast<bool>(pass));
+		m_GraphicsPass = pass;
+	}
+
+	void RenderCommandBuffer::SetComputePass(RefArg<ComputePass> pass)
+	{
+		SK_CORE_ASSERT(static_cast<bool>(m_ComputePass) != static_cast<bool>(pass));
+		m_ComputePass = pass;
 	}
 
 	void RenderCommandBuffer::BeginMarker(const char* name)

@@ -67,6 +67,10 @@ namespace Shark {
 				case VertexDataType::Int2: return nvrhi::Format::RG32_SINT;
 				case VertexDataType::Int3: return nvrhi::Format::RGB32_SINT;
 				case VertexDataType::Int4: return nvrhi::Format::RGBA32_SINT;
+				case VertexDataType::UInt: return nvrhi::Format::R32_UINT;
+				case VertexDataType::UInt2: return nvrhi::Format::RG32_UINT;
+				case VertexDataType::UInt3: return nvrhi::Format::RGB32_UINT;
+				case VertexDataType::UInt4: return nvrhi::Format::RGBA32_UINT;
 				case VertexDataType::Bool: return nvrhi::Format::R32_UINT;
 			}
 			SK_CORE_ASSERT(false, "Unknown VertexDataType");

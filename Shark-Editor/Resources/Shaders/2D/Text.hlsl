@@ -12,14 +12,14 @@ struct VSIN
     float3 Pos : Position;
     float4 Color : Color;
     float2 TexCoord : TexCoord;
-    int ID : ID;
+    uint ID : ID;
 };
 
 struct VSOUT
 {
     float4 Color : Color;
     float2 TexCoord : TexCoord;
-    int ID : ID;
+    uint ID : ID;
     float4 Pos : SV_POSITION;
 };
 
@@ -43,13 +43,13 @@ struct PSIN
 {
     float4 Color : Color;
     float2 TexCoord : TexCoord;
-    int ID : ID;
+    uint ID : ID;
 };
 
 struct PSOUT
 {
     float4 Color : SV_TARGET0;
-    int ID : SV_Target1;
+    uint ID : SV_Target1;
 };
 
 float median(float r, float g, float b)

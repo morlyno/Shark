@@ -167,7 +167,7 @@ namespace Shark {
 		uint32_t GetEndSet() const { return m_Specification.EndSet; }
 		nvrhi::BindingSetHandle GetHandle(uint32_t set) const { return m_Handles[set]; }
 
-		Ref<Shader> GetShader() const { return m_Specification.Shader; }
+		RefArg<Shader> GetShader() const { return m_Specification.Shader; }
 
 	private:
 		const ShaderInputInfo* GetInputInfo(const std::string& name) const;

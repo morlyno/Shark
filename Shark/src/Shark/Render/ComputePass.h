@@ -27,7 +27,7 @@ namespace Shark {
 	{
 	public:
 		static Ref<ComputePass> Create(const ComputePassSpecification& specification) { return Ref<ComputePass>::Create(specification); }
-		static Ref<ComputePass> Create(Ref<Shader> computeShader, const std::string& debugName = {}) { return Ref<ComputePass>::Create(computeShader, debugName); }
+		static Ref<ComputePass> Create(RefArg<Shader> computeShader, const std::string& debugName = {}) { return Ref<ComputePass>::Create(computeShader, debugName); }
 
 	public:
 		void Bake();
@@ -44,12 +44,11 @@ namespace Shark {
 
 		const ShaderInputManager& GetInputManager() const { return m_InputManager; }
 		const ComputePassSpecification& GetSpecification() const { return m_Specification; }
-		Ref<Shader> GetShader() const { return m_Specification.ComputeShader; }
+		RefArg<Shader> GetShader() const { return m_Specification.ComputeShader; }
 
 	public:
 		ComputePass(const ComputePassSpecification& specification);
-		ComputePass(Ref<Shader> computeShader, const std::string& debugName);
-		ComputePass(Ref<Shader> computeShader, LayoutShareMode shareMode, const std::string& debugName);
+		ComputePass(RefArg<Shader> computeShader, const std::string& debugName);
 		~ComputePass();
 
 	private:

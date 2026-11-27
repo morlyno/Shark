@@ -18,14 +18,14 @@ struct VertexToPixel
     float2 Texcoord : Texcoord;
     float3x3 WorldNormals : WorldNormals;
     float3 ViewPosition : ViewPosition;
-    nointerpolation int ID : ID;
+    nointerpolation uint ID : ID;
     float4 Position : SV_POSITION;
 };
 
 struct PixelOutput
 {
     float4 Color : SV_Target0;
-    int ID : SV_Target1;
+    uint ID : SV_Target1;
 };
 
 #include "Core/Bindings/Buffers.hlslh"

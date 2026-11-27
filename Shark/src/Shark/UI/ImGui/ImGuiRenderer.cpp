@@ -140,6 +140,11 @@ namespace Shark {
 			glm::vec2 Scale;
 		};
 
+		const glm::vec2 framebufferSize = {
+			drawData->DisplaySize.x * drawData->FramebufferScale.x,
+			drawData->DisplaySize.y * drawData->FramebufferScale.y
+		};
+
 		PushConstants pushConstants;
 		pushConstants.Scale.x = 2.0f / drawData->DisplaySize.x;
 		pushConstants.Scale.y = 2.0f / drawData->DisplaySize.y;
@@ -151,15 +156,15 @@ namespace Shark {
 		
 		drawState.pipeline = m_Pipeline;
 
-		drawState.viewport.viewports.push_back(nvrhi::Viewport(drawData->DisplaySize.x * drawData->FramebufferScale.x,
-															   drawData->DisplaySize.y * drawData->FramebufferScale.y));
+		drawState.viewport.viewports.push_back(nvrhi::Viewport(framebufferSize.x, framebufferSize.y));
 		drawState.viewport.scissorRects.resize(1);  // updated below
 
-		nvrhi::VertexBufferBinding vbufBinding;
-		vbufBinding.buffer = m_VertexBuffer;
-		vbufBinding.slot = 0;
-		vbufBinding.offset = 0;
-		drawState.vertexBuffers.push_back(vbufBinding);
+		drawState.vertexBuffers.push_back(
+			nvrhi::VertexBufferBinding()
+				.setBuffer(m_VertexBuffer)
+				.setSlot(0)
+				.setOffset(0)
+		);
 
 		drawState.indexBuffer.buffer = m_IndexBuffer;
 		drawState.indexBuffer.format = (sizeof(ImDrawIdx) == 2 ? nvrhi::Format::R16_UINT : nvrhi::Format::R32_UINT);
@@ -178,21 +183,18 @@ namespace Shark {
 				const ImDrawCmd* pCmd = &cmdList->CmdBuffer[i];
 				SK_CORE_VERIFY(pCmd->UserCallback == nullptr, "UserCallback not supported at the moment");
 
-				drawState.viewport.scissorRects[0] = nvrhi::Rect(static_cast<int>((pCmd->ClipRect.x - clipOffset.x) * clipScale.x),
-																 static_cast<int>((pCmd->ClipRect.z - clipOffset.x) * clipScale.x),
-																 static_cast<int>((pCmd->ClipRect.y - clipOffset.y) * clipScale.y),
-																 static_cast<int>((pCmd->ClipRect.w - clipOffset.y) * clipScale.y));
+				drawState.viewport.scissorRects[0] = nvrhi::Rect(
+					std::max(static_cast<int>((pCmd->ClipRect.x - clipOffset.x) * clipScale.x), 0),
+					std::min(static_cast<int>((pCmd->ClipRect.z - clipOffset.x) * clipScale.x), static_cast<int>(framebufferSize.x)),
+					std::max(static_cast<int>((pCmd->ClipRect.y - clipOffset.y) * clipScale.y), 0),
+					std::min(static_cast<int>((pCmd->ClipRect.w - clipOffset.y) * clipScale.y), static_cast<int>(framebufferSize.y))
+				);
 
 				const auto& clipRect = drawState.viewport.scissorRects[0];
 				if (clipRect.maxX <= clipRect.minX || clipRect.maxY <= clipRect.minY)
 					continue;
 
-#if 0
-				Ref<ViewableResource> texture;
-				texture.Attach(reinterpret_cast<ViewableResource*>(pCmd->GetTexID()));
-#endif
-
-				Ref<ViewableResource> texture = reinterpret_cast<ViewableResource*>(pCmd->GetTexID());
+				Ref texture = reinterpret_cast<ViewableResource*>(pCmd->GetTexID());
 
 				nvrhi::DrawArguments drawArguments;
 				drawArguments.vertexCount = pCmd->ElemCount;
@@ -212,12 +214,6 @@ namespace Shark {
 					commandList->setPushConstants(&pushConstants, sizeof(PushConstants));
 					commandList->drawIndexed(drawArguments);
 				});
-
-#if 0
-				if (dynamic_cast<ImGuiTexture*>(texture.Raw()))
-					texture.Detach();
-#endif
-
 			}
 
 			idxOffset += cmdList->IdxBuffer.Size;

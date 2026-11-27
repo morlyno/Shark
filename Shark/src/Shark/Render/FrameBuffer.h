@@ -11,30 +11,45 @@ namespace Shark {
 
 namespace Shark {
 
-	struct ClearColorValue
+	struct ClearColor
 	{
-		nvrhi::Color Float;
-		uint32_t UInt;
+		nvrhi::ClearColorValue Value;
 
-		ClearColorValue() = default;
-		ClearColorValue(nvrhi::Color c) : Float(c) {}
-		ClearColorValue(glm::vec4 c) : Float(c.r, c.g, c.b, c.a) {}
-		ClearColorValue(float f0, float f1, float f2, float f3) : Float(f0, f1, f2, f3) {}
-		ClearColorValue(uint32_t u) : UInt(u) {}
+		ClearColor() = default;
+		ClearColor(nvrhi::ClearColorValue value) : Value(value) {}
 
-	};
+		ClearColor(const glm::vec4& value)  : Value(nvrhi::ClearColorValue{ .float32 = { value.r, value.g, value.b, value.a } }) {}
+		ClearColor(const glm::ivec4& value) : Value(nvrhi::ClearColorValue{ .int32 = { value.r, value.g, value.b, value.a } }) {}
+		ClearColor(const glm::uvec4& value) : Value(nvrhi::ClearColorValue{ .uint32 = { value.r, value.g, value.b, value.a } }) {}
 
-	enum class FrameBufferLoadOp
-	{
-		Inherit, Load, Clear
+		ClearColor(float    r, float    g, float    b, float    a) : Value(nvrhi::ClearColorValue{ .float32 = { r, g, b, a } }) {}
+		ClearColor(uint32_t r, uint32_t g, uint32_t b, uint32_t a) : Value(nvrhi::ClearColorValue{ .uint32  = { r, g, b, a } }) {}
+
+		operator nvrhi::ClearValue() const { return Value; }
 	};
 
 	struct FrameBufferAttachment
 	{
 		ImageFormat Format;
-		FrameBufferLoadOp LoadOp = FrameBufferLoadOp::Inherit;
+		Ref<Image2D> ExistingImage;
+
+		bool       ClearOnLoad = true;
+		ClearColor ClearColor  = {};
 
 		FrameBufferAttachment(ImageFormat format)
+			: Format(format) {}
+	};
+
+	struct DepthStencilAttachment
+	{
+		ImageFormat Format;
+		Ref<Image2D> ExistingImage;
+
+		bool     ClearOnLoad       = true;
+		float    ClearDepthValue   = 1.0f;
+		uint32_t ClearStencilValue = 0;
+
+		DepthStencilAttachment(ImageFormat format)
 			: Format(format) {}
 	};
 
@@ -42,19 +57,14 @@ namespace Shark {
 	{
 		uint32_t Width = 0, Height = 0;
 		std::vector<FrameBufferAttachment> Attachments;
-		ImageFormat DepthAttachment = ImageFormat::None;
+		DepthStencilAttachment DepthAttachment = ImageFormat::None;
 
-		ClearColorValue ClearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
-		float ClearDepthValue = 1.0f;
-		uint32_t ClearStencilValue = 0;
-		bool ClearColorOnLoad = true;
-		bool ClearDepthOnLoad = true;
+		void ClearOnLoad(bool clear)             { ClearColorOnLoad(clear); ClearDepthOnLoad(clear); }
+		void ClearDepthOnLoad(bool clear)        { DepthAttachment.ClearOnLoad = clear; }
+		void ClearColorOnLoad(bool clear)        { std::ranges::fill(Attachments | std::views::transform(&FrameBufferAttachment::ClearOnLoad), clear); }
+		void ClearColor(const ClearColor& value) { std::ranges::fill(Attachments | std::views::transform(&FrameBufferAttachment::ClearColor), value); }
 
 		bool IsSwapChainTarget = false;
-
-		Ref<Image2D> ExistingDepthImage;
-		std::map<uint32_t, Ref<Image2D>> ExistingImages;
-		std::map<uint32_t, ClearColorValue> IndipendendClearColor;
 
 		std::string DebugName;
 	};
@@ -67,9 +77,6 @@ namespace Shark {
 
 		void Resize(uint32_t width, uint32_t height, bool force = false);
 
-		void SetClearColor(const glm::vec4& clearColor) { std::ranges::fill(m_ClearColors, nvrhi::Color{ clearColor.x, clearColor.y, clearColor.z, clearColor.w }); }
-		void SetClearColor(uint32_t colorAtachmentIndex, const glm::vec4& clearColor) { m_ClearColors[colorAtachmentIndex] = nvrhi::Color(clearColor.x, clearColor.y, clearColor.z, clearColor.w); }
-
 		RefArg<Image2D> GetImage(uint32_t index) const;
 		RefArg<Image2D> GetDepthImage() const;
 		bool HasDepthAtachment() const { return m_DepthImage != nullptr; }
@@ -79,8 +86,7 @@ namespace Shark {
 		const nvrhi::FramebufferInfo& GetFramebufferInfo() const { return m_FramebufferHandle->getFramebufferInfo(); }
 		const FrameBufferSpecification& GetSpecification() const { return m_Specification; }
 
-		uint32_t GetAttachmentCount() const { return (uint32_t)m_ColorImages.size(); }
-		const ClearColorValue& GetClearColor(uint32_t index) const { return m_ClearColors[index]; }
+		uint32_t GetAttachmentCount() const { return static_cast<uint32_t>(m_ColorImages.size()); }
 
 	public:
 		FrameBuffer(const FrameBufferSpecification& specification);
@@ -99,7 +105,6 @@ namespace Shark {
 
 		Ref<Image2D> m_DepthImage;
 		nvrhi::static_vector<Ref<Image2D>, nvrhi::c_MaxRenderTargets> m_ColorImages;
-		nvrhi::static_vector<ClearColorValue, nvrhi::c_MaxRenderTargets > m_ClearColors;
 
 		nvrhi::FramebufferHandle m_FramebufferHandle;
 		nvrhi::Viewport m_Viewport;

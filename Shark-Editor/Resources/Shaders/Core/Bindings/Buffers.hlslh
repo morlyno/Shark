@@ -14,7 +14,7 @@
 struct MeshData
 {
     matrix Transform;
-    int ID;
+    uint ID;
     uint BoneBase;
     uint BoneStride;
     float P0;

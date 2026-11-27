@@ -31,7 +31,7 @@ namespace Shark {
 		m_InputManager.Initialize(inputManagerSpec);
 	}
 
-	ComputePass::ComputePass(Ref<Shader> computeShader, const std::string& debugName)
+	ComputePass::ComputePass(RefArg<Shader> computeShader, const std::string& debugName)
 		: ComputePass({ .ComputeShader = computeShader, .DebugName = debugName })
 	{
 	}

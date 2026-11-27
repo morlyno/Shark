@@ -13,7 +13,7 @@ struct VertexOutput
     [[vk::location(1)]] float4 Color : Color;
     [[vk::location(2)]] float Thickness : Thickness;
     [[vk::location(3)]] float Fade : Fade;
-    [[vk::location(4)]] int ID : ID;
+    [[vk::location(4)]] uint ID : ID;
     float4 WorldPosition : SV_POSITION;
 };
 
@@ -23,7 +23,7 @@ VertexOutput main(
     [[vk::location(2)]] float4 Color : Color,
     [[vk::location(3)]] float Thickness : Thickness,
     [[vk::location(4)]] float Fade : Fade,
-    [[vk::location(5)]] int ID : ID
+    [[vk::location(5)]] uint ID : ID
 )
 {
     VertexOutput output;
@@ -45,13 +45,13 @@ struct PixelInput
     [[vk::location(1)]] float4 Color : Color;
     [[vk::location(2)]] float Thickness : Thickness;
     [[vk::location(3)]] float Fade : Fade;
-    [[vk::location(4)]] int ID : ID;
+    [[vk::location(4)]] uint ID : ID;
 };
 
 struct PixelOutput
 {
     float4 Color : SV_TARGET0;
-    int ID : SV_Target1;
+    uint ID : SV_Target1;
 };
 
 PixelOutput main(PixelInput input)

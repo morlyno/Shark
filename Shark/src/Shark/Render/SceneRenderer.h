@@ -58,6 +58,7 @@ namespace Shark {
 
 		struct Options
 		{
+			bool Skybox = true;
 			bool JumpFlood = true;
 			bool Tonemap = true;
 			bool GammaCorrect = true;
@@ -76,7 +77,7 @@ namespace Shark {
 		void BeginScene(Ref<Scene> scene, const SceneRendererCamera& camera);
 		void EndScene();
 
-		void SubmitMesh(Ref<Mesh> mesh, Ref<MeshSource> meshSource, uint32_t submeshIndex, Ref<PBRMaterial> material, const glm::mat4& transform, std::span<const glm::mat4> boneTransforms, UUID contextID, bool isSelected, int id);
+		void SubmitMesh(Ref<Mesh> mesh, Ref<MeshSource> meshSource, uint32_t submeshIndex, Ref<PBRMaterial> material, const glm::mat4& transform, std::span<const glm::mat4> boneTransforms, UUID contextID, bool isSelected, uint32_t id);
 
 		Ref<Renderer2D> GetRenderer2D() const;
 		RefArg<Image2D> GetFinalPassImage() const;
@@ -139,7 +140,7 @@ namespace Shark {
 		struct MeshPushConstant
 		{
 			glm::mat4 Transform;
-			int ID;
+			uint32_t ID;
 			uint32_t BoneBase;
 			uint32_t BoneStride;
 			float P0;
@@ -159,7 +160,7 @@ namespace Shark {
 			uint32_t SubmeshIndex;
 			Ref<PBRMaterial> Material;
 			glm::mat4 Transform;
-			int ID;
+			uint32_t ID;
 			
 			bool IsRigged = false;
 			UUID ContextID;

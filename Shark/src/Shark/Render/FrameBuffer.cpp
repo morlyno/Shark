@@ -16,50 +16,52 @@ namespace Shark {
 
 		auto framebufferDesc = nvrhi::FramebufferDesc();
 
-		for (uint32_t attachmentIndex = 0; attachmentIndex < m_Specification.Attachments.size(); attachmentIndex++)
+		for (const auto& attachment : m_Specification.Attachments)
 		{
-			Ref<Image2D> nextImage;
-			const auto& attachment = m_Specification.Attachments[attachmentIndex];
 			SK_CORE_VERIFY(ImageUtils::IsDepthFormat(attachment.Format) == false, "Adding the Depth attachment to FrameBufferSpecification::Attachments is no longer supported. Please set FrameBufferSpecification::DepthAttachment instead.");
 
-			if (m_Specification.ExistingImages.contains(attachmentIndex))
-			{
-				nextImage = m_Specification.ExistingImages.at(attachmentIndex);
-			}
+			auto nextImage = attachment.ExistingImage;
 
 			if (!nextImage)
 			{
 				imageSpec.Format = attachment.Format;
-				imageSpec.DebugName = fmt::format("{}-ColorAttachment-{}", m_Specification.DebugName, attachmentIndex);
+				imageSpec.DebugName = fmt::format("{}-ColorAttachment-{}", m_Specification.DebugName, m_ColorImages.size());
 				nextImage = Image2D::Create(imageSpec);
 			}
 
 			m_ColorImages.push_back(nextImage);
-			auto col = m_Specification.IndipendendClearColor.contains(attachmentIndex) ?
-					   m_Specification.IndipendendClearColor.at(attachmentIndex) : m_Specification.ClearColor;
-			m_ClearColors.push_back(col);
-
-			framebufferDesc.addColorAttachment(nextImage->GetHandle());
+			framebufferDesc.addColorAttachment(
+				nvrhi::FramebufferAttachment()
+					.setTexture(nextImage->GetHandle())
+					.setClearOnLoad(attachment.ClearOnLoad)
+					.setClearValue(attachment.ClearColor)
+			);
 		}
 
-		if (m_Specification.DepthAttachment != ImageFormat::None)
+		if (const auto& attachment = m_Specification.DepthAttachment;
+			attachment.Format != ImageFormat::None)
 		{
-			m_DepthImage = m_Specification.ExistingDepthImage;
+			m_DepthImage = attachment.ExistingImage;
 
 			if (!m_DepthImage)
 			{
-				imageSpec.Format = m_Specification.DepthAttachment;
+				imageSpec.Format = attachment.Format;
 				imageSpec.DebugName = fmt::format("{}-DepthAttachment", m_Specification.DebugName);
 				m_DepthImage = Image2D::Create(imageSpec);
 			}
 
-			framebufferDesc.setDepthAttachment(m_DepthImage->GetHandle());
+			framebufferDesc.setDepthAttachment(
+				nvrhi::FramebufferAttachment()
+					.setTexture(m_DepthImage->GetHandle())
+					.setClearOnLoad(attachment.ClearOnLoad)
+					.setClearValue(nvrhi::ClearDepthStencilValue{ attachment.ClearDepthValue, attachment.ClearStencilValue })
+			);
 		}
 
 		auto device = Renderer::GetGraphicsDevice();
 		m_FramebufferHandle = device->createFramebuffer(framebufferDesc);
 
-		m_Viewport = nvrhi::Viewport((float)m_Specification.Width, (float)m_Specification.Height);
+		m_Viewport = nvrhi::Viewport(static_cast<float>(m_Specification.Width), static_cast<float>(m_Specification.Height));
 	}
 
 	FrameBuffer::~FrameBuffer()
@@ -69,17 +71,19 @@ namespace Shark {
 
 	Ref<FrameBuffer> FrameBuffer::GetLoadFramebuffer(bool allowCached) const
 	{
+		// #investigate #renderer should GetloadFramebuffer return this when ClearOnLoad is false
 		if (allowCached && m_LoadFramebuffer)
 			return m_LoadFramebuffer.GetRef();
 
 		FrameBufferSpecification specification = m_Specification;
-		specification.ClearColorOnLoad = false;
-		specification.ClearDepthOnLoad = false;
-		specification.ExistingDepthImage = m_DepthImage;
+		specification.DepthAttachment.ClearOnLoad = false;
+		specification.DepthAttachment.ExistingImage = m_DepthImage;
 
-		uint32_t index = 0;
-		for (auto image : m_ColorImages)
-			specification.ExistingImages[index++] = image;
+		for (size_t i = 0; i < m_ColorImages.size(); i++)
+		{
+			specification.Attachments[i].ClearOnLoad = false;
+			specification.Attachments[i].ExistingImage = m_ColorImages[i];
+		}
 
 		auto load = FrameBuffer::Create(specification);
 		m_LoadFramebuffer = load;
@@ -120,18 +124,19 @@ namespace Shark {
 
 	void FrameBuffer::InvalidateFromState(const RT_State& state)
 	{
-		auto framebufferDesc = nvrhi::FramebufferDesc();
+		auto framebufferDesc = m_FramebufferHandle->getDesc();
+		SK_CORE_ASSERT(framebufferDesc.colorAttachments.size() == m_ColorImages.size());
 
-		for (auto& attachmentImage : m_ColorImages)
-			framebufferDesc.addColorAttachment(attachmentImage->GetHandle());
+		for (size_t i = 0; i < framebufferDesc.colorAttachments.size(); i++)
+			framebufferDesc.colorAttachments[i].texture = m_ColorImages[i]->GetHandle();
 
 		if (m_DepthImage)
-			framebufferDesc.setDepthAttachment(m_DepthImage->GetHandle());
+			framebufferDesc.depthAttachment.texture = m_DepthImage->GetHandle();
 
 		auto device = Renderer::GetGraphicsDevice();
 		m_FramebufferHandle = device->createFramebuffer(framebufferDesc);
 
-		m_Viewport = nvrhi::Viewport((float)state.Width, (float)state.Height);
+		m_Viewport = nvrhi::Viewport(static_cast<float>(state.Width), static_cast<float>(state.Height));
 
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "Framebuffer Invalidated from state. '{}' {} ({}:{})", m_Specification.DebugName, fmt::ptr(m_FramebufferHandle.Get()), state.Width, state.Height);
 

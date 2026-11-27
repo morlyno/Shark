@@ -6,7 +6,7 @@ struct VertexInput
     float2 TexCoord : TexCoord;
     int TexIndex : TexIndex;
     float TilingFactor : TilingFactor;
-    int ID : ID;
+    uint ID : ID;
 };
 
 struct VertexToPixel
@@ -15,13 +15,13 @@ struct VertexToPixel
     float2 TexCoord : TextureCoords;
     float TilingFactor : TilingFactor;
     int TexIndex : TexIndex;
-    int ID : ID;
+    uint ID : ID;
 };
 
 struct PixelOutput
 {
     float4 Color : SV_Target0;
-    int ID : SV_Target1;
+    uint ID : SV_Target1;
 };
 
 #pragma stage : vertex
