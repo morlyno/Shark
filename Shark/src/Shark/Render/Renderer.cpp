@@ -10,6 +10,7 @@
 #include "Shark/Render/DescriptorSetManager.h"
 #include "Shark/Render/ShaderCompiler/ShaderCache.h"
 
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/Buffers.h"
 #include "Shark/Render/ComputePass.h"
 #include "Shark/Render/ComputePipeline.h"
@@ -65,6 +66,9 @@ namespace Shark {
 		ShaderCache m_ShaderCache;
 		std::unordered_map<uint64_t, ShaderDependencies> m_ShaderDependencies;
 
+		std::unordered_map<uint64_t, std::pair<DescriptorSetLayout, nvrhi::BindingSetHandle>> m_PrebackedSets;
+		uint64_t m_PrebackedSamplersID = 0;
+
 		uint32_t m_FrameIndex = 0;
 		uint32_t m_RTFrameIndex = 0;
 	};
@@ -100,6 +104,36 @@ namespace Shark {
 		s_Data->m_Samplers.LinearRepeat        = Sampler::Create({ .Filter = FilterMode::Linear,  .Address = AddressMode::Repeat });
 		s_Data->m_Samplers.LinearClamp         = Sampler::Create({ .Filter = FilterMode::Linear,  .Address = AddressMode::ClampToEdge });
 		s_Data->m_Samplers.LinearMirrorRepeat  = Sampler::Create({ .Filter = FilterMode::Linear,  .Address = AddressMode::MirrorRepeat });
+		
+		{
+			const uint64_t id = Hash::GenerateFNV("samplers");
+			s_Data->m_PrebackedSamplersID = id;
+
+			auto& [layout, handle] = s_Data->m_PrebackedSets[id];
+
+			layout = DescriptorSetLayout(3, nvrhi::ShaderType::All, DescriptorSetFlag::PreBacked)
+				.Add("u_NearestRepeat",       ShaderInputType::Sampler, 0, 1)
+				.Add("u_NearestClamp",        ShaderInputType::Sampler, 1, 1)
+				.Add("u_NearestMirrorRepeat", ShaderInputType::Sampler, 2, 1)
+				.Add("u_LinearRepeat",        ShaderInputType::Sampler, 3, 1)
+				.Add("u_LinearClamp",         ShaderInputType::Sampler, 4, 1)
+				.Add("u_LinearMirrorRepeat",  ShaderInputType::Sampler, 5, 1);
+
+			layout.MarkPrebacked(id);
+			layout.Bake(nullptr);
+
+			nvrhi::BindingSetDesc desc;
+			desc.bindings = {
+				nvrhi::BindingSetItem::Sampler(0, s_Data->m_Samplers.NearestRepeat->GetHandle()),
+				nvrhi::BindingSetItem::Sampler(1, s_Data->m_Samplers.NearestClamp->GetHandle()),
+				nvrhi::BindingSetItem::Sampler(2, s_Data->m_Samplers.NearestMirrorRepeat->GetHandle()),
+				nvrhi::BindingSetItem::Sampler(3, s_Data->m_Samplers.LinearRepeat->GetHandle()),
+				nvrhi::BindingSetItem::Sampler(4, s_Data->m_Samplers.LinearClamp->GetHandle()),
+				nvrhi::BindingSetItem::Sampler(5, s_Data->m_Samplers.LinearMirrorRepeat->GetHandle()),
+			};
+
+			handle = GetGraphicsDevice()->createBindingSet(desc, layout.GetHandle());
+		}
 
 		Timer loadShadersTimer;
 		SK_CORE_INFO_TAG(Log::Tag::Renderer, "Loading Shaders...");
@@ -144,6 +178,44 @@ namespace Shark {
 
 		shaderLibrary->Load("Resources/Shaders/ImGui.hlsl");
 		s_Data->m_ShaderCache.SaveRegistry();
+
+		{
+			std::string summary;
+			bool anyFailed = false;
+
+			const auto checkCompatibility = [&anyFailed, &summary](RefArg<BindingLayout> layout, RefArg<Shader> shader, uint8_t setsToCheck = 0xff)
+			{
+				if (layout->Compatible(shader, &summary, setsToCheck))
+				{
+					shader->SetLayout(layout);
+					return;
+				}
+
+				SK_CORE_ERROR_TAG(Log::Tag::Renderer, "BindingLayout {} is not compatible with shader '{}'.\n{}", layout->GetName(), shader->GetName(), summary);
+
+				anyFailed = true;
+				summary.clear();
+			};
+
+			auto pbrLayout = shaderLibrary->RegisterLayout("PBR", shaderLibrary->Get("SharkPBR"));
+			auto SelectedLayout = shaderLibrary->RegisterLayout("Selected", shaderLibrary->Get("SelectedGeometry"));
+
+			auto pbr          = shaderLibrary->Get("SharkPBR");
+			auto pbrAnim      = shaderLibrary->Get("SharkPBR-Animated");
+			auto selected     = shaderLibrary->Get("SelectedGeometry");
+			auto selectedAnim = shaderLibrary->Get("SelectedGeometry-Animated");
+
+			checkCompatibility(pbrLayout, pbr);
+			checkCompatibility(pbrLayout, pbrAnim);
+			//checkCompatibility(SelectedLayout, selected);
+			//checkCompatibility(SelectedLayout, selectedAnim);
+
+			if (anyFailed)
+			{
+				SK_CORE_VERIFY(false, "Shader are incompadible");
+				std::terminate();
+			}
+		}
 
 		SK_CORE_INFO_TAG(Log::Tag::Renderer, "Finished loading shaders in {}", loadShadersTimer.Elapsed());
 
@@ -230,6 +302,7 @@ namespace Shark {
 			nullUAVSpec.Layers = 2;
 			s_Data->m_NullArrayUAVs[i] = Image2D::Create(nullUAVSpec);
 		}
+
 	}
 
 	void Renderer::ShutDown()
@@ -328,11 +401,11 @@ namespace Shark {
 	{
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "BeginRenderPass '{}'", renderPass->GetSpecification().DebugName);
 
-		auto shader = renderPass->GetShader();
+		auto layout = renderPass->GetLayout();
 		auto framebuffer = renderPass->GetTargetFramebuffer();
-		Submit([commandBuffer, renderPass, framebuffer, shader, expliciteClear]()
+		Submit([commandBuffer, renderPass, framebuffer, layout, expliciteClear]()
 		{
-			RT::BeginRenderPass(commandBuffer, renderPass, framebuffer, shader, expliciteClear);
+			RT::BeginRenderPass(commandBuffer, renderPass, framebuffer, layout, expliciteClear);
 		});
 	}
 
@@ -350,9 +423,9 @@ namespace Shark {
 	{
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "BeginComputePass '{}'", computePass->GetSpecification().DebugName);
 
-		Submit([commandBuffer, computePass, shader = computePass->GetShader()]()
+		Submit([commandBuffer, computePass, layout = computePass->GetLayout()]()
 		{
-			RT::BeginComputePass(commandBuffer, computePass, shader);
+			RT::BeginComputePass(commandBuffer, computePass, layout);
 		});
 	}
 
@@ -557,7 +630,7 @@ namespace Shark {
 		auto shader = Renderer::GetShaderLibrary()->Get(params.LayerCount == 1 ? "CmdBlitImage" : "CmdBlitImageArray");
 
 		auto pipeline = ComputePipeline::Create(shader, "Cmd - Blit");
-		auto pass = ComputePass::Create(shader, "Cmd - Blit");
+		auto pass = ComputePass::Create(shader->GetLayout(), "Cmd - Blit");
 
 		pass->SetInput("u_Input", sourceImage, nvrhi::TextureSubresourceSet(params.SourceBaseSlice.Mip, 1, params.SourceBaseSlice.Layer, params.LayerCount));
 		pass->SetInput("o_Output", destinationImage, nvrhi::TextureSubresourceSet(params.DestinationBaseSlice.Mip, 1, params.DestinationBaseSlice.Layer, params.LayerCount));
@@ -605,7 +678,7 @@ namespace Shark {
 		auto shader = Renderer::GetShaderLibrary()->Get("LinearSample");
 
 		auto pipeline = ComputePipeline::Create(shader, "GenerateMips");
-		auto pass = ComputePass::Create(shader, "GenerateMips");
+		auto pass = ComputePass::Create(shader->GetLayout(), "GenerateMips");
 
 		Renderer::BeginComputePass(commandBuffer, pass);
 
@@ -640,7 +713,9 @@ namespace Shark {
 				settings.Dispatch = dispatch;
 				settings.LODs = std::min(mipLevels - baseMip, NUM_LODS);
 
-				auto material = Material::Create(pipeline->GetShader(), fmt::format("Mip {}-{} Material", baseMip, baseMip + NUM_LODS - 1));
+				auto material = Material::Create(pipeline->GetShader()->GetLayout(),
+												 MaterialResourceInfo::None(),
+												 fmt::format("Mip {}-{} Material", baseMip, baseMip + NUM_LODS - 1));
 
 				srcSubresource.baseMipLevel = baseMip - 1;
 				material->SetInput("u_Source", targetImage, { .Dimension = textureDimension, .SubresourceSet = srcSubresource });
@@ -740,7 +815,7 @@ namespace Shark {
 
 		{
 			auto pipeline = ComputePipeline::Create(equirectToCubeShader);
-			auto pass = ComputePass::Create(equirectToCubeShader, "EquirectangularToCube");
+			auto pass = ComputePass::Create(equirectToCubeShader->GetLayout(), "EquirectangularToCube");
 			pass->SetInput("u_Equirect", equirectangular);
 			pass->SetInput("o_CubeMap", unfiltered);
 			SK_CORE_VERIFY(pass->Validate());
@@ -755,7 +830,7 @@ namespace Shark {
 
 		{
 			auto pipeline = ComputePipeline::Create(mipFilterShader);
-			auto pass = ComputePass::Create(mipFilterShader, "EnvMipFilter");
+			auto pass = ComputePass::Create(mipFilterShader->GetLayout(), "EnvMipFilter");
 			pass->SetInput("u_Unfiltered", unfiltered);
 			SK_CORE_VERIFY(pass->Validate());
 			pass->Bake();
@@ -763,26 +838,26 @@ namespace Shark {
 			auto subresource = nvrhi::TextureSubresourceSet(0, 1, 0, nvrhi::TextureSubresourceSet::AllArraySlices);
 			const float deltaRoughness = 1.0f / glm::max((float)filtered->GetMipLevelCount() - 1.0f, 1.0f);
 
+			auto material = Material::Create(mipFilterShader->GetLayout(), MaterialResourceInfo::None(), "EnvMipFilter");
+
 			BeginComputePass(commandBuffer, pass);
 			for (uint32_t i = 0, size = cubemapSize; i < mipCount; i++, size /= 2)
 			{
 				const uint32_t workGroups = glm::max(1u, size / 32);
 				const float roughness = glm::max(i * deltaRoughness, 0.05f);
 
-				auto material = Material::Create(mipFilterShader, fmt::format("EnvMipFilter Mip {}", i));
 				material->SetInput("o_Filtered", filtered, { .SubresourceSet = subresource.setBaseMipLevel(i) });
-
 				SK_CORE_VERIFY(material->Validate());
 				material->Bake();
 
-				Dispatch(commandBuffer, pipeline, material, { workGroups, workGroups, 6 }, roughness | AsBuffer);
+				Dispatch(commandBuffer, pipeline, material, { workGroups, workGroups, 6 }, roughness);
 			}
 			EndComputePass(commandBuffer, pass);
 		}
 
 		{
 			auto pipeline = ComputePipeline::Create(irradianceShader);
-			auto pass = ComputePass::Create(irradianceShader, "EnvIrradiance");
+			auto pass = ComputePass::Create(irradianceShader->GetLayout(), "EnvIrradiance");
 			pass->SetInput("o_Irradiance", irradianceMap);
 			pass->SetInput("u_Radiance", filtered);
 			SK_CORE_VERIFY(pass->Validate());
@@ -818,7 +893,7 @@ namespace Shark {
 
 	void Renderer::RT_BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, bool expliciteClear)
 	{
-		RT::BeginRenderPass(commandBuffer, renderPass, renderPass->GetTargetFramebuffer(), renderPass->GetShader(), expliciteClear);
+		RT::BeginRenderPass(commandBuffer, renderPass, renderPass->GetTargetFramebuffer(), renderPass->GetLayout(), expliciteClear);
 	}
 
 	void Renderer::RT_EndRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass)
@@ -828,7 +903,7 @@ namespace Shark {
 
 	void Renderer::RT_BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass)
 	{
-		RT::BeginComputePass(commandBuffer, computePass, computePass->GetShader());
+		RT::BeginComputePass(commandBuffer, computePass, computePass->GetLayout());
 	}
 
 	void Renderer::RT_EndComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass)
@@ -984,7 +1059,7 @@ namespace Shark {
 				uint32_t LODs;
 			} settings;
 
-			DescriptorSetManager manager(shader, 0);
+			DescriptorSetManager manager(shader->GetLayout(), 0);
 			InputKey mipKey = manager.GetInputKey("o_Mips");
 			InputKey sourceKey = manager.GetInputKey("u_Source");
 
@@ -1136,7 +1211,7 @@ namespace Shark {
 
 		commandlist->beginMarker("ToCube");
 		{
-			DescriptorSetManager manager(equirectToCubeShader, 0);
+			DescriptorSetManager manager(equirectToCubeShader->GetLayout(), 0);
 			manager.SetInput("u_Equirect", equirectangular->GetHandle(), 0);
 			manager.SetInput("o_CubeMap", unfiltered->GetHandle(), 0);
 			manager.SetDimension("o_CubeMap", nvrhi::TextureDimension::Texture2DArray);
@@ -1147,7 +1222,7 @@ namespace Shark {
 			state.pipeline = cache->Get<nvrhi::IComputePipeline>("Pipeline-Env-ToCube");
 			state.bindings = {
 				manager.GetHandle(),
-				equirectToCubeShader->GetRequestedBindingSets().at(3)
+				s_Data->m_PrebackedSets.at(s_Data->m_PrebackedSamplersID).second
 			};
 
 			commandlist->setComputeState(state);
@@ -1159,7 +1234,7 @@ namespace Shark {
 
 		commandlist->beginMarker("MipFilter");
 		{
-			DescriptorSetManager set1(mipFilterShader, 1);
+			DescriptorSetManager set1(mipFilterShader->GetLayout(), 1);
 			set1.SetInput("u_Unfiltered", unfiltered->GetHandle(), 0);
 			SK_CORE_VERIFY(set1.Validate());
 			set1.Bake();
@@ -1169,10 +1244,10 @@ namespace Shark {
 			state.bindings = {
 				nullptr,
 				set1.GetHandle(),
-				mipFilterShader->GetRequestedBindingSets().at(3),
+				s_Data->m_PrebackedSets.at(s_Data->m_PrebackedSamplersID).second
 			};
 
-			DescriptorSetManager set0(mipFilterShader, 0);
+			DescriptorSetManager set0(mipFilterShader->GetLayout(), 0);
 			set0.SetInput("o_Filtered", radianceTarget->GetHandle(), 0);
 
 			for (uint32_t i = 0, size = cubemapSize; i < mipCount; i++, size /= 2)
@@ -1195,7 +1270,7 @@ namespace Shark {
 
 		commandlist->beginMarker("Sample");
 		{
-			DescriptorSetManager manager(irradianceShader, 0);
+			DescriptorSetManager manager(irradianceShader->GetLayout(), 0);
 			manager.SetInput("u_Radiance", radianceTarget->GetHandle(), 0);
 			manager.SetInput("o_Irradiance", irradianceTarget->GetHandle(), 0);
 			manager.SetDimension("o_Irradiance", nvrhi::TextureDimension::Texture2DArray);
@@ -1206,7 +1281,7 @@ namespace Shark {
 			state.pipeline = cache->Get<nvrhi::IComputePipeline>("Pipeline-Env-Sample");
 			state.bindings = {
 				manager.GetHandle(),
-				irradianceShader->GetRequestedBindingSets().at(3)
+				s_Data->m_PrebackedSets.at(s_Data->m_PrebackedSamplersID).second
 			};
 
 			commandlist->setComputeState(state);
@@ -1398,6 +1473,37 @@ namespace Shark {
 		return s_Data->m_Samplers;
 	}
 
+	const DescriptorSetLayout* Renderer::GetPrebackedLayout(uint64_t id)
+	{
+		const auto i = s_Data->m_PrebackedSets.find(id);
+		if (i != s_Data->m_PrebackedSets.end())
+			return &i->second.first;
+
+		SK_CORE_VERIFY(false, "Unknown prebacked set with id '{}'", id);
+		return nullptr;
+	}
+
+	const DescriptorSetLayout* Renderer::GetPrebackedLayout(std::string_view name)
+	{
+		const auto id = Hash::GenerateFNV(name);
+
+		const auto i = s_Data->m_PrebackedSets.find(id);
+		if (i != s_Data->m_PrebackedSets.end())
+			return &i->second.first;
+
+		SK_CORE_VERIFY(false, "Unknown prebacked set '{}' {}", name, id);
+		return nullptr;
+	}
+
+	nvrhi::BindingSetHandle Renderer::GetPrebackedSet(const DescriptorSetLayout& layout)
+	{
+		if (s_Data->m_PrebackedSets.contains(layout.GetPrebackedID()))
+			return s_Data->m_PrebackedSets.at(layout.GetPrebackedID()).second;
+
+		SK_CORE_VERIFY(false, "Unknown prebacked set with id: {}", layout.GetPrebackedID());
+		return nullptr;
+	}
+
 	RendererCapabilities& Renderer::GetCapabilities()
 	{
 		return s_Capabilities;
@@ -1448,7 +1554,7 @@ namespace Shark {
 
 
 		auto pipeline = ComputePipeline::Create(shader, "BRDF_LUT");
-		auto pass = ComputePass::Create(shader, "BRDF_LUT");
+		auto pass = ComputePass::Create(shader->GetLayout(), "BRDF_LUT");
 		pass->SetInput("o_LUT", image);
 		SK_CORE_VERIFY(pass->Validate());
 		pass->Bake();

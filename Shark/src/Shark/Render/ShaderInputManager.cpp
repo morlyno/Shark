@@ -4,7 +4,7 @@
 #include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
 
-#include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/ShaderReflection.h"
 #include "Shark/Render/DescriptorSetManager.h"
 
@@ -140,6 +140,28 @@ namespace Shark {
 			return "<Viewable>";
 		}
 
+		static std::string_view GetInputName(Ref<RendererResource> input)
+		{
+			if (!input)
+				return "<null>";
+
+			if (auto i = input.AsSafe<ConstantBuffer>())   return GetInputName(i);
+			if (auto i = input.AsSafe<StorageBuffer>())    return GetInputName(i);
+			if (auto i = input.AsSafe<Sampler>())          return GetInputName(i);
+			if (auto i = input.AsSafe<Image2D>())          return GetInputName(i);
+			if (auto i = input.AsSafe<ImageView>())        return GetInputName(i);
+			if (auto i = input.AsSafe<Texture2D>())        return GetInputName(i);
+			if (auto i = input.AsSafe<TextureCube>())      return GetInputName(i);
+			if (auto i = input.AsSafe<ViewableResource>()) return GetInputName(i);
+
+			return "<unknown>";
+		}
+
+		static GraphicsBinding GetGraphicsBinding(const DescriptorInfo& info)
+		{
+			return { info.Set, info.Slot, info.GraphicsType };
+		}
+
 	}
 	
 #if 1
@@ -175,41 +197,36 @@ namespace Shark {
 		auto deviceManager = Renderer::GetDeviceManager();
 		m_EnableValidation = deviceManager->GetSpecification().EnableNvrhiValidationLayer;
 
-		const auto& reflection = m_Specification.Shader->GetReflectionData();
-		if (reflection.BindingLayouts.empty())
+		auto layout = m_Specification.Layout;
+		if (layout->GetSetCount() == 0)
 		{
 			m_Specification.StartSet = 1;
 			m_Specification.EndSet = 0;
 			return;
 		}
 
-		m_Specification.EndSet = std::min(m_Specification.EndSet, (uint32_t)reflection.BindingLayouts.size() - 1);
-
-		const auto& preBackedSets = m_Specification.Shader->GetRequestedBindingSets();
+		m_Specification.EndSet   = std::min(m_Specification.EndSet,   layout->GetEndSet());
+		m_Specification.StartSet = std::max(m_Specification.StartSet, layout->GetStartSet());
 
 		for (uint32_t set = m_Specification.StartSet; set <= m_Specification.EndSet; set++)
 		{
-			if (!m_Specification.Shader->HasLayout(set))
+			if (!m_Specification.Layout->ContainsSet(set))
 				continue;
 
-			if (preBackedSets.contains(set))
+			auto& setLayout = m_Specification.Layout->GetSet(set);
+			if (setLayout.HasFlag(DescriptorSetFlag::PreBacked))
 			{
-				m_Handles[set] = preBackedSets.at(set);
+				m_Handles[set] = Renderer::GetPrebackedSet(setLayout);
 				continue;
 			}
 
 			m_SetCount += 1;
-			m_Managers[set] = Scope<DescriptorSetManager>::Create(m_Specification.Shader, set, m_Specification.DebugName);
+			m_Managers[set] = Scope<DescriptorSetManager>::Create(m_Specification.Layout, set, m_Specification.DebugName);
 
-			const auto& layout = reflection.BindingLayouts[set];
-			for (const auto& [name, inputInfo] : layout.InputInfos)
+			for (const auto& inputInfo : setLayout.GetInfos() | std::views::values)
 			{
-				m_InputInfos[name] = &inputInfo;
 				m_InputCount += inputInfo.Count;
-
-				auto& input = m_Inputs[inputInfo.GetGraphicsBinding()];
-				input.Type = inputInfo.Type;
-				input.Items.resize(inputInfo.Count);
+				m_Inputs.try_emplace(utils::GetGraphicsBinding(inputInfo), inputInfo.Type, inputInfo.Count);
 			}
 		}
 
@@ -352,15 +369,16 @@ namespace Shark {
 	{
 		SK_PROFILE_FUNCTION();
 
-		const auto& reflection = m_Specification.Shader->GetReflectionData();
-
 		std::map<uint32_t, fmt::memory_buffer> setErrors;
 
-		for (const auto& [name, inputInfo] : m_InputInfos)
+		for (const auto& [name, inputInfo] : m_Specification.Layout->GetInfos())
 		{
+			if (inputInfo->Set < m_Specification.StartSet || inputInfo->Set > m_Specification.EndSet || m_Specification.Layout->GetSet(inputInfo->Set).HasFlag(DescriptorSetFlag::PreBacked))
+				continue;
+
 			auto stream = fmt::appender(setErrors[inputInfo->Set]);
 
-			const auto& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
+			const auto& input = m_Inputs.at(utils::GetGraphicsBinding(*inputInfo));
 
 			for (uint32_t i = 0; i < inputInfo->Count; i++)
 			{
@@ -368,8 +386,7 @@ namespace Shark {
 				{
 					if (inputInfo->Type == ShaderInputType::Texture)
 					{
-						const auto& sampledImage = reflection.BindingLayouts[inputInfo->Set].SampledImages.at(inputInfo->Slot);
-						fmt::format_to(stream, " - Input for (t{} s{}) index {} is null\n", sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, i);
+						fmt::format_to(stream, " - Input for (t{} s{}) index {} is null\n", inputInfo->Slot, inputInfo->Slot, i);
 						fmt::format_to(stream, "   Required is Texture '{}'\n", inputInfo->Name);
 					}
 					else
@@ -389,8 +406,7 @@ namespace Shark {
 					}
 					else if (inputInfo->Type == ShaderInputType::Texture)
 					{
-						const auto& sampledImage = reflection.BindingLayouts[inputInfo->Set].SampledImages.at(inputInfo->Slot);
-						fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", sampledImage.Name, sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, i);
+						fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", inputInfo->Name, inputInfo->Slot, inputInfo->Slot, i);
 						fmt::format_to(stream, "   Required is Texture but {} is provided\n", input.Items[i].Type);
 					}
 					else
@@ -404,8 +420,7 @@ namespace Shark {
 					auto viewable = input.Items[i].Item.As<ViewableResource>();
 					if (!viewable->HasSampler())
 					{
-						const auto& sampledImage = reflection.BindingLayouts[inputInfo->Set].SampledImages.at(inputInfo->Slot);
-						fmt::format_to(stream, " - Incompatible tye for '{}' (t{}, s{}) index {}\n", sampledImage.Name, sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, i);
+						fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", inputInfo->Name, inputInfo->Slot, inputInfo->Slot, i);
 						fmt::format_to(stream, "   Required is Texture but Viewable without Sampler is provided\n");
 					}
 				}
@@ -432,374 +447,108 @@ namespace Shark {
 		{
 			std::string_view finalMsg = errorMessage;
 			String::StripBack(finalMsg, "\n");
-			SK_CORE_ERROR_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Invalid inputs for shader '{}'\n{}", m_Specification.DebugName, m_Specification.Shader->GetName(), finalMsg);
+			SK_CORE_ERROR_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Invalid inputs for layout '{}'\n{}", m_Specification.DebugName, m_Specification.Layout->GetName(), finalMsg);
+
 		}
 
 		return errorMessage.empty();
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<ConstantBuffer> constantBuffer, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<ConstantBuffer> constantBuffer, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(constantBuffer);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, constantBuffer))
-			return;
-
-		input.Set(arrayIndex, constantBuffer);
-		SK_LOG_INPUT(constantBuffer, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = constantBuffer,
-				.Type = RenderInputType::ConstantBuffer
-			}
-		);
+		SetInput(name, constantBuffer, RenderInputType::ConstantBuffer, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<StorageBuffer> storageBuffer, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<StorageBuffer> storageBuffer, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(storageBuffer);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, storageBuffer))
-			return;
-
-		input.Set(arrayIndex, storageBuffer);
-		SK_LOG_INPUT(storageBuffer, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = storageBuffer,
-				.Type = RenderInputType::StorageBuffer
-			}
-		);
+		SetInput(name, storageBuffer, RenderInputType::StorageBuffer, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<ViewableResource> viewable, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<ViewableResource> viewable, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(viewable);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, viewable))
-			return;
-
-		input.Set(arrayIndex, viewable);
-		SK_LOG_INPUT(viewable, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = viewable,
-				.Type = RenderInputType::Viewable
-			}
-		);
+		SetInput(name, viewable, RenderInputType::Viewable, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(image);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, image))
-			return;
-
-		input.Set(arrayIndex, image);
-		SK_LOG_INPUT(image, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = image,
-				.Type = RenderInputType::Image2D
-			}
-		);
+		SetInput(name, image, RenderInputType::Image2D, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<ImageView> imageView, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<ImageView> imageView, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(imageView);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, imageView))
-			return;
-
-		input.Set(arrayIndex, imageView);
-		SK_LOG_INPUT(imageView, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = imageView,
-				.Type = RenderInputType::ImageView
-			}
-		);
+		SetInput(name, imageView, RenderInputType::ImageView, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<Texture2D> texture, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<Texture2D> texture, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(texture);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, texture))
-			return;
-
-		input.Set(arrayIndex, texture);
-		SK_LOG_INPUT(texture, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = texture,
-				.Type = RenderInputType::Texture2D
-			}
-		);
+		SetInput(name, texture, RenderInputType::Texture2D, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(textureCube);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, textureCube))
-			return;
-
-		input.Set(arrayIndex, textureCube);
-		SK_LOG_INPUT(textureCube, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = textureCube,
-				.Type = RenderInputType::TextureCube
-			}
-		);
+		SetInput(name, textureCube, RenderInputType::TextureCube, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex)
 	{
-		const ShaderInputInfo* inputInfo = GetInputInfo(name);
-		if (!inputInfo)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(sampler);
-		BindingSetInput& input = m_Inputs.at(inputInfo->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, sampler))
-			return;
-
-		input.Set(arrayIndex, sampler);
-		SK_LOG_INPUT(sampler, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = inputInfo->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = sampler,
-				.Type = RenderInputType::Sampler
-			}
-		);
+		SetInput(name, sampler, RenderInputType::Sampler, {}, arrayIndex);
 	}
 
-	void ShaderInputManager::SetInput(const std::string& name, Ref<ViewableResource> viewable, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<ViewableResource> viewable, const InputViewArgs& viewArgs, uint32_t arrayIndex)
 	{
-		const auto* info = GetInputInfo(name);
+		SetInput(name, viewable, RenderInputType::Viewable, viewArgs, arrayIndex);
+	}
+
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<Image2D> image, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	{
+		SetInput(name, image, RenderInputType::Image2D, viewArgs, arrayIndex);
+	}
+
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<ImageView> imageView, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	{
+		SetInput(name, imageView, RenderInputType::ImageView, viewArgs, arrayIndex);
+	}
+
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<Texture2D> texture, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	{
+		SetInput(name, texture, RenderInputType::Texture2D, viewArgs, arrayIndex);
+	}
+
+	void ShaderInputManager::SetInput(std::string_view name, RefArg<TextureCube> textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	{
+		SetInput(name, textureCube, RenderInputType::TextureCube, viewArgs, arrayIndex);
+	}
+
+	void ShaderInputManager::SetInput(std::string_view name, Ref<RendererResource> resource, RenderInputType type, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	{
+		const auto* info = m_Specification.Layout->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
 			return;
 		}
 
-		SK_CORE_ASSERT(viewable);
-		BindingSetInput& input = m_Inputs.at(info->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, viewable, viewArgs))
+		SK_CORE_ASSERT(resource);
+		auto& input = m_Inputs.at(utils::GetGraphicsBinding(*info));
+		if (input.IsSame(arrayIndex, resource, viewArgs))
 			return;
 
-		input.Set(arrayIndex, viewable, viewArgs);
-		SK_LOG_INPUT(viewable, name, arrayIndex);
+		auto& item = input.Items[arrayIndex];
+		item.Item = resource;
+		item.Type = type;
+		item.ViewArgs = viewArgs;
+
+		SK_LOG_INPUT(resource, name, arrayIndex);
 
 		m_Updates.push_back(
 			InputUpdate{
-				.Binding = info->GetGraphicsBinding(),
+				.Binding = utils::GetGraphicsBinding(*info),
 				.ArrayIndex = arrayIndex,
-				.Input = viewable,
-				.Type = RenderInputType::Viewable,
+				.Input = resource,
+				.Type = type,
 				.ViewArgs = viewArgs
 			}
 		);
-	}
-
-	void ShaderInputManager::SetInput(const std::string& name, Ref<Image2D> image, const InputViewArgs& viewArgs, uint32_t arrayIndex)
-	{
-		const auto* info = GetInputInfo(name);
-		if (!info)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(image);
-		BindingSetInput& input = m_Inputs.at(info->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, image, viewArgs))
-			return;
-
-		input.Set(arrayIndex, image, viewArgs);
-		SK_LOG_INPUT(image, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = info->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = image,
-				.Type = RenderInputType::Image2D,
-				.ViewArgs = viewArgs
-			}
-		);
-	}
-
-	void ShaderInputManager::SetInput(const std::string& name, Ref<ImageView> imageView, const InputViewArgs& viewArgs, uint32_t arrayIndex)
-	{
-		const auto* info = GetInputInfo(name);
-		if (!info)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(imageView);
-		BindingSetInput& input = m_Inputs.at(info->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, imageView, viewArgs))
-			return;
-
-		input.Set(arrayIndex, imageView, viewArgs);
-		SK_LOG_INPUT(imageView, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = info->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = imageView,
-				.Type = RenderInputType::ImageView,
-				.ViewArgs = viewArgs
-			}
-		);
-	}
-
-	void ShaderInputManager::SetInput(const std::string& name, Ref<Texture2D> texture, const InputViewArgs& viewArgs, uint32_t arrayIndex)
-	{
-		const auto* info = GetInputInfo(name);
-		if (!info)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(texture);
-		BindingSetInput& input = m_Inputs.at(info->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, texture, viewArgs))
-			return;
-
-		input.Set(arrayIndex, texture, viewArgs);
-		SK_LOG_INPUT(texture, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = info->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = texture,
-				.Type = RenderInputType::Texture2D,
-				.ViewArgs = viewArgs
-			}
-		);
-	}
-
-	void ShaderInputManager::SetInput(const std::string& name, Ref<TextureCube> textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex)
-	{
-		const auto* info = GetInputInfo(name);
-		if (!info)
-		{
-			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);
-			return;
-		}
-
-		SK_CORE_ASSERT(textureCube);
-		BindingSetInput& input = m_Inputs.at(info->GetGraphicsBinding());
-		if (input.IsSame(arrayIndex, textureCube, viewArgs))
-			return;
-
-		input.Set(arrayIndex, textureCube, viewArgs);
-		SK_LOG_INPUT(textureCube, name, arrayIndex);
-
-		m_Updates.push_back(
-			InputUpdate{
-				.Binding = info->GetGraphicsBinding(),
-				.ArrayIndex = arrayIndex,
-				.Input = textureCube,
-				.Type = RenderInputType::TextureCube,
-				.ViewArgs = viewArgs
-			}
-		);
-	}
-
-	const ShaderInputInfo* ShaderInputManager::GetInputInfo(const std::string& name) const
-	{
-		if (m_InputInfos.contains(name))
-			return m_InputInfos.at(name);
-
-		return nullptr;
 	}
 
 	bool ShaderInputManager::IsWritable(const InputResource& input) const
@@ -836,79 +585,15 @@ namespace Shark {
 		return false;
 	}
 
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<TextureCube> textureCube, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = textureCube;
-		Items[arrayIndex].Type = RenderInputType::TextureCube;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<Texture2D> texture, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = texture;
-		Items[arrayIndex].Type = RenderInputType::Texture2D;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<ImageView> imageView, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = imageView;
-		Items[arrayIndex].Type = RenderInputType::ImageView;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<Image2D> image, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = image;
-		Items[arrayIndex].Type = RenderInputType::Image2D;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<ViewableResource> viewable, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = viewable;
-		Items[arrayIndex].Type = RenderInputType::Viewable;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<Sampler> sampler, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = sampler;
-		Items[arrayIndex].Type = RenderInputType::Sampler;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<StorageBuffer> storageBuffer, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = storageBuffer;
-		Items[arrayIndex].Type = RenderInputType::StorageBuffer;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(uint32_t arrayIndex, Ref<ConstantBuffer> constantBuffer, const InputViewArgs& viewArgs)
-	{
-		Items[arrayIndex].Item = constantBuffer;
-		Items[arrayIndex].Type = RenderInputType::ConstantBuffer;
-		Items[arrayIndex].ViewArgs = viewArgs;
-	}
-
-	void BindingSetInput::Set(const InputViewArgs& args, uint32_t arrayIndex)
-	{
-		Items[arrayIndex].ViewArgs = args;
-	}
-
-	void BindingSetInput::Set(Ref<RendererResource> resource, RenderInputType type, uint32_t arrayIndex)
-	{
-		Items[arrayIndex].Item = resource, Items[arrayIndex].Type = type;
-	}
-
 	bool BindingSetInput::IsSame(uint32_t arrayIndex, Ref<RendererResource> resource, const InputViewArgs& viewArgs) const
 	{
-		return
-			Items[arrayIndex].Item == resource &&
-			Items[arrayIndex].ViewArgs.Format == viewArgs.Format &&
-			Items[arrayIndex].ViewArgs.Dimension == viewArgs.Dimension &&
-			Items[arrayIndex].ViewArgs.SubresourceSet == viewArgs.SubresourceSet;
+		return Items[arrayIndex].Item == resource && Items[arrayIndex].ViewArgs == viewArgs;
+	}
+
+	BindingSetInput::BindingSetInput(ShaderInputType type, size_t arraySize)
+		: Type(type), Items(arraySize)
+	{
+
 	}
 
 }

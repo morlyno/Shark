@@ -3,6 +3,7 @@
 
 #include "Shark/Render/Renderer.h"
 #include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 
 #include "Shark/Render/Image.h"
 #include "Shark/Render/Texture.h"
@@ -12,35 +13,49 @@ namespace Shark {
 
 	namespace utils {
 
-		static std::string GetMaterialName(Ref<Shader> shader, const std::string& name)
+		static std::string GetMaterialName(std::string name)
 		{
-			if (name.empty() && shader->GetName().empty())
+			if (name.empty())
 				return "<UNNAMED>";
 
-			if (name.empty())
-				shader->GetName();
-			return name;
+			return std::move(name);
 		}
 
 	}
 
-	Material::Material(Ref<Shader> shader, const std::string& name)
-		: m_Shader(shader), m_InputManager({ .Shader = shader, .StartSet = 0, .EndSet = 0, .DebugName = utils::GetMaterialName(shader, name) }), m_Name(utils::GetMaterialName(shader, name))
+	MaterialResourceInfo MaterialResourceInfo::None()
 	{
-		SK_CORE_VERIFY(shader->GetLayoutMode() != LayoutShareMode::PassOnly);
+		return {};
+	}
 
-		const auto& layout = shader->GetReflectionData();
-		if (layout.BindingLayouts.empty())
+	MaterialResourceInfo MaterialResourceInfo::PBR()
+	{
+		MaterialResourceInfo info;
+		info.Buffers.push_back({ .Name = "u_MaterialUniforms", .StructSize = 32 });
+		return info;
+	}
+
+	Material::Material(RefArg<BindingLayout> layout, const MaterialResourceInfo& resourceInfo, std::string name)
+		:
+		m_Name(utils::GetMaterialName(std::move(name))),
+		m_Layout(layout),
+		m_InputManager({ .Layout = layout, .StartSet = 0, .EndSet = 0, .DebugName = m_Name })
+	{
+		SK_CORE_VERIFY(m_Layout->GetShareMode() != LayoutShareMode::PassOnly);
+
+		if (!m_Layout->ContainsSet(0))
 			return;
 
-		for (const auto& [slot, buffer] : layout.BindingLayouts[0].ConstantBuffers)
+		auto& set = m_Layout->GetSet(0);
+
+		for (const auto& buffer : resourceInfo.Buffers)
 		{
-			auto constantBuffer = ConstantBuffer::Create(buffer.StructSize, fmt::format("{}.{}", name, buffer.Name));
+			auto constantBuffer = ConstantBuffer::Create(buffer.StructSize, fmt::format("{}.{}", m_Name, buffer.Name));
 			m_ConstantBuffers[buffer.Name] = constantBuffer;
 			m_InputManager.SetInput(buffer.Name, constantBuffer);
 		}
 
-		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "Material {}:'{}' created", shader->GetName(), name);
+		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "Material '{}' created", m_Name);
 	}
 
 	Material::~Material()
@@ -90,46 +105,46 @@ namespace Shark {
 		return m_InputManager.Validate();
 	}
 
-	void Material::Set(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex)
+	void Material::Set(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, image, arrayIndex);
 	}
 
-	void Material::Set(const std::string& name, Ref<Texture2D> texture, uint32_t arrayIndex)
+	void Material::Set(std::string_view name, RefArg<Texture2D> texture, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, texture, arrayIndex);
 	}
 
-	void Material::Set(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex)
+	void Material::Set(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, textureCube, arrayIndex);
 	}
 
-	void Material::Set(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex)
+	void Material::Set(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, sampler, arrayIndex);
 	}
 
-	void Material::SetInput(const std::string& name, Ref<ViewableResource> viewable, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	void Material::SetInput(std::string_view name, RefArg<ViewableResource> viewable, const InputViewArgs& viewArgs, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, viewable, viewArgs, arrayIndex);
 	}
 
-	void Material::SetInput(const std::string& name, Ref<TextureCube> textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex)
+	void Material::SetInput(std::string_view name, RefArg<TextureCube> textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, textureCube, viewArgs, arrayIndex);
 	}
 
-	void Material::Set(const std::string& name, const Buffer data)
+	void Material::Set(std::string_view name, const Buffer data)
 	{
-		if (!m_ConstantBuffers.contains(name))
+		const auto i = m_ConstantBuffers.find(name);
+		if (i == m_ConstantBuffers.end())
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[Material '{}'] Input '{}' not found", m_Name, name);
 			return;
 		}
 
-		auto constantBuffer = m_ConstantBuffers.at(name);
-		constantBuffer->Upload(data);
+		i->second->Upload(data);
 	}
 
 }

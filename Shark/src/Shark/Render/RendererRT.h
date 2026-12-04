@@ -9,6 +9,7 @@ namespace Shark {
 	class RenderCommandBuffer;
 
 	class Shader;
+	class BindingLayout;
 	class FrameBuffer;
 
 	class RenderPass;
@@ -46,9 +47,9 @@ namespace Shark {
 
 		void SetupCache(nvrhi::IDevice* device, ResourceCache* cache);
 
-		void BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, Ref<FrameBuffer> framebuffer, Ref<Shader> shader, bool expliciteClear);
+		void BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, Ref<FrameBuffer> framebuffer, Ref<BindingLayout> layout, bool expliciteClear);
 		void EndRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass);
-		void BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass, Ref<Shader> shader);
+		void BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass, Ref<BindingLayout> layout);
 		void EndComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass);
 		void Dispatch(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePipeline> pipeline, Ref<Material> material, const glm::uvec3& workGroups, const Buffer pushConstantData);
 		void RenderGeometry(Ref<RenderCommandBuffer> commandBuffer, Ref<Pipeline> pipeline, Ref<Material> material, Ref<VertexBuffer> vertexBuffer, Ref<IndexBuffer> indexBuffer, const nvrhi::DrawArguments& drawArguments, const Buffer pushConstant);

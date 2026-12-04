@@ -9,6 +9,7 @@
 #include "Shark/Render/RenderCommandBuffer.h"
 
 #include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/Pipeline.h"
 #include "Shark/Render/RenderPass.h"
 #include "Shark/Render/FrameBuffer.h"
@@ -89,7 +90,6 @@ namespace Shark {
 		if (m_NeedsResize && m_Specification.Width != 0 && m_Specification.Height != 0)
 		{
 			m_GeometryPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
-			m_GeometryAnimatedPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
 			m_SkyboxPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
 			m_CompositePass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
 
@@ -104,7 +104,6 @@ namespace Shark {
 
 			// Update invalidated binding sets
 			m_GeometryPass->UpdateDescriptors();
-			m_GeometryAnimatedPass->UpdateDescriptors();
 			m_SkyboxPass->UpdateDescriptors();
 			m_CompositePass->UpdateDescriptors();
 			m_SelectedGeometryPass->UpdateDescriptors();
@@ -262,10 +261,6 @@ namespace Shark {
 		m_GeometryPass->SetInput("u_RadianceMap", environment->GetRadianceMap());
 		m_GeometryPass->Update();
 
-		m_GeometryAnimatedPass->SetInput("u_IrradianceMap", environment->GetIrradianceMap());
-		m_GeometryAnimatedPass->SetInput("u_RadianceMap", environment->GetRadianceMap());
-		m_GeometryAnimatedPass->Update();
-
 		m_SkyboxPass->SetInput("u_EnvironmentMap", environment->GetRadianceMap());
 		m_SkyboxPass->Update();
 
@@ -355,7 +350,6 @@ namespace Shark {
 			// #TODO resizing buffers is not detected by the InputManager
 			// maybe add some king of notification system to resources and input managers
 			m_GeometryPass->UpdateDescriptors();
-			m_GeometryAnimatedPass->UpdateDescriptors();
 			m_SelectedGeometryPass->UpdateDescriptors();
 			m_SelectedGeometryAnimatedPass->UpdateDescriptors();
 		}
@@ -374,6 +368,7 @@ namespace Shark {
 		///////////////////////////////////////////////////////////////////////////////////////////////////
 
 		Renderer::BeginRenderPass(m_CommandBuffer, m_GeometryPass);
+
 		for (const auto& mesh : m_DrawList)
 		{
 			if (mesh.IsRigged)
@@ -388,10 +383,7 @@ namespace Shark {
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
 			m_Statistics.IndexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].IndexCount;
 		}
-		Renderer::EndRenderPass(m_CommandBuffer, m_GeometryPass);
 
-
-		Renderer::BeginRenderPass(m_CommandBuffer, m_GeometryAnimatedPass);
 		for (const auto& mesh : m_DrawList)
 		{
 			// #Investigate animated draw list?
@@ -409,7 +401,8 @@ namespace Shark {
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
 			m_Statistics.IndexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].IndexCount;
 		}
-		Renderer::EndRenderPass(m_CommandBuffer, m_GeometryAnimatedPass);
+
+		Renderer::EndRenderPass(m_CommandBuffer, m_GeometryPass);
 
 		///////////////////////////////////////////////////////////////////////////////////////////////////
 		//// Selected Geometry ////////////////////////////////////////////////////////////////////////////
@@ -421,7 +414,10 @@ namespace Shark {
 			if (mesh.IsRigged)
 				continue;
 
-			Renderer::RenderSubmesh(m_CommandBuffer, m_SelectedGeometryPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, nullptr, false, mesh.Transform | AsBuffer);
+			MeshPushConstant pc;
+			pc.Transform = mesh.Transform;
+
+			Renderer::RenderSubmesh(m_CommandBuffer, m_SelectedGeometryPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, nullptr, false, pc);
 
 			m_Statistics.DrawCalls++;
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
@@ -435,18 +431,12 @@ namespace Shark {
 			if (!mesh.IsRigged)
 				continue;
 
-			struct PC
-			{
-				glm::mat4 Transform;
-				uint32_t BoneBase;
-				uint32_t BoneStride;
-				float P0, P1;
-			} pc;
-
-			pc.Transform = mesh.Transform;
-			pc.BoneBase = m_MeshBoneTransforms.at(mesh.ContextID).BaseIndex;
+			MeshPushConstant pc;
+			pc.Transform  = mesh.Transform;
+			pc.BoneBase   = m_MeshBoneTransforms.at(mesh.ContextID).BaseIndex;
 			pc.BoneStride = m_MeshBoneTransforms.at(mesh.ContextID).Stride;
-			Renderer::RenderSubmesh(m_CommandBuffer, m_SelectedGeometryAnimatedPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, nullptr, false, pc | AsBuffer);
+
+			Renderer::RenderSubmesh(m_CommandBuffer, m_SelectedGeometryAnimatedPipeline, mesh.Mesh, mesh.MeshSource, mesh.SubmeshIndex, nullptr, false, pc);
 
 			m_Statistics.DrawCalls++;
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
@@ -569,15 +559,23 @@ namespace Shark {
 
 		// Mesh
 		{
+			auto pbrlayout  = Renderer::GetShaderLibrary()->GetLayout("PBR");
+			auto pbr     = Renderer::GetShaderLibrary()->Get("SharkPBR");
+			auto pbrAnim = Renderer::GetShaderLibrary()->Get("SharkPBR-Animated");
+
 			PipelineSpecification specification;
-			specification.Shader = Renderer::GetShaderLibrary()->Get("SharkPBR");
-			specification.Layout = layout;
+			specification.Shader    = pbr;
+			specification.Layout    = layout;
 			specification.DebugName = "PBR";
-			specification.WireFrame = false;
 			m_GeometryPipeline = Pipeline::Create(specification, framebufferInfo);
 
+			specification.Shader              = pbrAnim;
+			specification.BoneInfluenceLayout = boneInfluenceLayout;
+			specification.DebugName           = "PBR Animated";
+			m_GeometryAnimatedPipeline = Pipeline::Create(specification, framebufferInfo);
+
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = specification.Shader;
+			renderPassSpecification.Layout = pbrlayout;
 			renderPassSpecification.TargetFramebuffer = loadFramebuffer;
 			renderPassSpecification.DebugName = "PBR";
 			m_GeometryPass = RenderPass::Create(renderPassSpecification);
@@ -594,34 +592,6 @@ namespace Shark {
 			m_GeometryPass->Bake();
 		}
 
-		// Geometry animated
-		{
-			PipelineSpecification specification;
-			specification.Shader = Renderer::GetShaderLibrary()->Get("SharkPBR-Animated");
-			specification.Layout = layout;
-			specification.BoneInfluenceLayout = boneInfluenceLayout;
-			specification.DebugName = "PBR Animated";
-			m_GeometryAnimatedPipeline = Pipeline::Create(specification, loadFramebuffer->GetFramebufferInfo());
-
-			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = specification.Shader;
-			renderPassSpecification.TargetFramebuffer = loadFramebuffer;
-			renderPassSpecification.DebugName = specification.DebugName;
-
-			m_GeometryAnimatedPass = RenderPass::Create(renderPassSpecification);
-			m_GeometryAnimatedPass->SetInput("u_Camera", m_CBCamera);
-			m_GeometryAnimatedPass->SetInput("u_Scene", m_CBScene);
-			m_GeometryAnimatedPass->SetInput("u_PointLights", m_SBPointLights);
-			m_GeometryAnimatedPass->SetInput("u_DirectionalLights", m_SBDirectionalLights);
-			m_GeometryAnimatedPass->SetInput("u_IrradianceMap", Renderer::GetBlackTextureCube());
-			m_GeometryAnimatedPass->SetInput("u_RadianceMap", Renderer::GetBlackTextureCube());
-			m_GeometryAnimatedPass->SetInput("u_BRDFLUTTexture", Renderer::GetBRDFLUTTexture());
-			m_GeometryAnimatedPass->SetInput("u_EnvironmentSampler", Renderer::GetLinearClampSampler());
-			m_GeometryAnimatedPass->SetInput("u_BoneTransforms", m_SBBoneTransforms);
-			SK_CORE_VERIFY(m_GeometryAnimatedPass->Validate());
-			m_GeometryAnimatedPass->Bake();
-		}
-
 		// Skybox
 		{
 			PipelineSpecification pipelineSpecification;
@@ -631,7 +601,7 @@ namespace Shark {
 			m_SkyboxPipeline = Pipeline::Create(pipelineSpecification, loadFramebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = pipelineSpecification.Shader;
+			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = mainFramebuffer;
 			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
 			m_SkyboxPass = RenderPass::Create(renderPassSpecification);
@@ -668,7 +638,7 @@ namespace Shark {
 			m_SelectedGeometryPipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = pipelineSpecification.Shader;
+			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = framebuffer;
 			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
 
@@ -683,7 +653,7 @@ namespace Shark {
 			pipelineSpecification.DebugName = "Selected Geometry - Animated";
 			m_SelectedGeometryAnimatedPipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
 
-			renderPassSpecification.Shader = pipelineSpecification.Shader;
+			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = framebuffer->GetLoadFramebuffer();
 			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
 			m_SelectedGeometryAnimatedPass = RenderPass::Create(renderPassSpecification);
@@ -718,7 +688,7 @@ namespace Shark {
 			m_CompositePipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = pipelineSpecification.Shader;
+			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = framebuffer;
 			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
 			m_CompositePass = RenderPass::Create(renderPassSpecification);
@@ -779,7 +749,7 @@ namespace Shark {
 
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = initShader;
+			renderPassSpecification.Layout = initShader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = m_TempFramebuffers[0];
 			renderPassSpecification.DebugName = "JumpFlood-Init";
 
@@ -791,7 +761,7 @@ namespace Shark {
 			const char* passNames[2] = { "EvenPass", "OddPass" };
 			for (uint32_t i = 0; i < 2; i++)
 			{
-				renderPassSpecification.Shader = passShader;
+				renderPassSpecification.Layout = passShader->GetLayout();
 				renderPassSpecification.TargetFramebuffer = m_TempFramebuffers[(i + 1) % 2];
 				renderPassSpecification.DebugName = fmt::format("JumpFlood-{}", passNames[i]);
 
@@ -801,7 +771,7 @@ namespace Shark {
 				m_JumpFloodPass[i]->Bake();
 			}
 
-			renderPassSpecification.Shader = compositeShader;
+			renderPassSpecification.Layout = compositeShader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = compositeFramebuffer;
 			renderPassSpecification.DebugName = fbSpec.DebugName;
 			m_JumpFloodCompositePass = RenderPass::Create(renderPassSpecification);

@@ -1,10 +1,15 @@
 #pragma once
 
 #include "Shark/Core/Base.h"
+#include "Shark/Core/stl.h"
 #include "Shark/Render/ShaderReflection.h"
 #include "Shark/Render/ShaderCompiler/Common.h"
 
 #include <nvrhi/nvrhi.h>
+
+namespace Shark {
+	class BindingLayout;
+}
 
 template<>
 struct magic_enum::customize::enum_range<nvrhi::ShaderType>
@@ -19,18 +24,17 @@ namespace Shark {
 	public:
 		static Ref<Shader> Create(Scope<CompilerResult> result, const std::string& name) { return Ref<Shader>::Create(std::move(result), name); }
 
-		nvrhi::ShaderHandle GetHandle(nvrhi::ShaderType stage) const;
-
 		const std::string& GetName() const { return m_Name; }
+		nvrhi::ShaderHandle GetHandle(nvrhi::ShaderType stage) const;
+		Ref<BindingLayout> CreateLayout(std::string name = {}) const;
 
-		bool HasLayout(uint32_t set) const { return m_LayoutMapping[set] != -1; }
-		nvrhi::IBindingLayout* GetBindingLayout(uint32_t set) const { return m_BindingLayouts[m_LayoutMapping[set]]; }
-		const nvrhi::BindingLayoutVector& GetBindingLayouts() const { return m_BindingLayouts; }
-		const ShaderReflection& GetReflectionData() const { return m_ReflectionData; }
+		void SetLayout(RefArg<BindingLayout> layout);
+		auto GetLayout() -> RefArg<BindingLayout>;
 
-		int MapSet(uint32_t set) { return m_LayoutMapping[set]; }
+		auto GetBindingLayouts()             -> const nvrhi::BindingLayoutVector&;
+		auto GetBindingLayoutsCached() const -> const nvrhi::BindingLayoutVector&;
+		auto GetReflectionData() const       -> const ShaderReflection& { return m_ReflectionData; }
 
-		const auto& GetRequestedBindingSets() const { return m_RequestedBindingSets; }
 		LayoutShareMode GetLayoutMode() const { return m_LayoutMode; }
 
 	public:
@@ -38,18 +42,12 @@ namespace Shark {
 		~Shader();
 
 	private:
-		void CreateBindingLayout();
-
-	private:
 		const std::string m_Name;
 
 		ShaderReflection m_ReflectionData;
 		std::map<nvrhi::ShaderType, nvrhi::ShaderHandle> m_ShaderHandles;
+		Ref<BindingLayout> m_BindingLayout;
 
-		std::array<int, nvrhi::c_MaxBindingLayouts> m_LayoutMapping;
-		nvrhi::BindingLayoutVector m_BindingLayouts;
-
-		std::map<uint32_t, nvrhi::BindingSetHandle> m_RequestedBindingSets;
 		LayoutShareMode m_LayoutMode;
 	};
 
@@ -71,20 +69,24 @@ namespace Shark {
 		};
 
 	public:
-		using ShadersMap = std::unordered_map<std::string, Ref<Shader>>;
+		using ShadersMap = stl::unordered_map<std::string, Ref<Shader>>;
+		using LayoutsMap = stl::unordered_map<std::string, Ref<BindingLayout>>;
 
 	public:
-		ShaderLibrary() = default;
-		~ShaderLibrary() { Clear(); }
+		ShaderLibrary();
+		~ShaderLibrary();
 
 		void SetCompilerOptions(const DefaultCompilerOptions& defaultOptions) { m_DefaultOptions = defaultOptions; }
 
 		Ref<Shader> Load(const std::filesystem::path& filepath, const LoadArgs& options = {});
-		Ref<Shader> Get(const std::string& name);
-		Ref<Shader> TryGet(const std::string& name);
+		Ref<Shader> Get(std::string_view name);
+		Ref<Shader> TryGet(std::string_view name);
 
-		bool Exists(const std::string& name) { return m_ShaderMap.contains(name); }
-		void Clear() { m_ShaderMap.clear(); }
+		RefArg<BindingLayout> RegisterLayout(std::string name, Ref<Shader> shader);
+		RefArg<BindingLayout> GetLayout(std::string_view name);
+
+		bool Exists(std::string_view name) { return m_ShaderMap.contains(name); }
+		void Clear();
 
 		ShadersMap& GetShadersMap() { return m_ShaderMap; }
 		const ShadersMap& GetShadersMap() const { return m_ShaderMap; }
@@ -93,6 +95,7 @@ namespace Shark {
 		ShadersMap::const_iterator end() const { return m_ShaderMap.cend(); }
 	private:
 		ShadersMap m_ShaderMap;
+		LayoutsMap m_LayoutMap;
 		DefaultCompilerOptions m_DefaultOptions;
 	};
 

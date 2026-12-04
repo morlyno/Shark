@@ -12,6 +12,7 @@
 #include "Shark/Render/SceneRenderer.h"
 #include "Shark/Render/Image.h"
 #include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/Material.h"
 
 #include "Shark/Render/Mesh.h"
@@ -59,7 +60,7 @@ namespace Shark {
 		if (!material)
 			return;
 
-		ImGui::Text(fmt::format("Shader: {}", material->GetMaterial()->GetShader()->GetName()));
+		ImGui::Text(fmt::format("Shader: {}", material->GetMaterial()->GetLayout()->GetName()));
 		ImGui::Text(fmt::format("Name: {}", material->GetName()));
 
 		bool changed = false;

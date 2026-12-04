@@ -6,7 +6,9 @@
 #include <nvrhi/nvrhi.h>
 
 namespace Shark {
-	class Shader;
+	class BindingLayout;
+	class DescriptorSetLayout;
+	struct DescriptorInfo;
 }
 
 namespace Shark {
@@ -16,6 +18,8 @@ namespace Shark {
 		std::optional<nvrhi::Format>                Format;
 		std::optional<nvrhi::TextureDimension>      Dimension;
 		std::optional<nvrhi::TextureSubresourceSet> SubresourceSet;
+
+		bool operator==(const InputViewArgs&) const = default;
 	};
 
 	struct DescriptorArgs
@@ -37,7 +41,7 @@ namespace Shark {
 	class DescriptorSetManager
 	{
 	public:
-		DescriptorSetManager(Ref<Shader> shader, uint32_t set, const std::string& debugName = {});
+		DescriptorSetManager(Ref<BindingLayout> layout, uint32_t set, const std::string& debugName = {});
 		~DescriptorSetManager();
 
 		void Bake();
@@ -72,21 +76,21 @@ namespace Shark {
 		void SetInput(const InputKey& key, nvrhi::ResourceHandle resource, bool isTextureSampler = false);
 		
 	public:
-		const ShaderInputInfo* GetInputInfo(std::string_view name) const;
-		const ShaderInputInfo* GetInputInfo(uint32_t slot, GraphicsResourceType graphicsType) const;
+		const DescriptorInfo* GetInputInfo(uint32_t slot, GraphicsResourceType graphicsType) const;
 
 	private:
-		const ShaderBindingLayout& GetReflectionLayout() const;
 		std::optional<uint32_t> GetInputIndex(std::string_view name) const;
 
 		std::pair<GraphicsResourceType, uint32_t> GetBindingFromIndex(uint32_t index) const;
 		
-		uint32_t GetIndexFor(const ShaderInputInfo* info) const;
-		uint32_t GetIndexFor(const ShaderInputInfo* info, uint32_t arrayIndex, bool isTextureSampler = false) const;
+		uint32_t GetIndexFor(const DescriptorInfo* info) const;
+		uint32_t GetIndexFor(const DescriptorInfo* info, uint32_t arrayIndex, bool isTextureSampler = false) const;
+		uint32_t GetIndexFor(const InputKey& key, bool isTextureSampler = false) const;
 
 	private:
-		uint32_t m_Set;
-		Ref<Shader> m_Shader;
+		uint32_t m_DescriptorSetIndex;
+		Ref<BindingLayout> m_Layout;
+		DescriptorSetLayout* m_Set = nullptr;
 		std::string m_DebugName;
 
 		bool m_Pending = false;
@@ -94,7 +98,7 @@ namespace Shark {
 		nvrhi::BindingSetHandle m_Handle;
 		nvrhi::BindingSetDesc m_Descriptors;
 
-		std::map<std::pair<GraphicsResourceType, uint32_t>, const ShaderInputInfo*> m_InputInfos;
+		std::map<std::pair<GraphicsResourceType, uint32_t>, const DescriptorInfo*> m_InputInfos;
 		std::map<std::pair<GraphicsResourceType, uint32_t>, uint32_t> m_InputIndex;
 	};
 

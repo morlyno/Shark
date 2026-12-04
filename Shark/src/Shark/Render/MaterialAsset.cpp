@@ -25,11 +25,10 @@ namespace Shark {
 	static const std::string s_RoughnessUniformName = "u_MaterialUniforms.Roughness";
 	static const std::string s_UsingNormalMapUniformName = "u_MaterialUniforms.UsingNormalMap";
 
-	PBRMaterial::PBRMaterial(const std::string& name, bool setDefault, bool bakeMaterial)
+	PBRMaterial::PBRMaterial(std::string name, bool setDefault, bool bakeMaterial)
 	{
 		SK_CORE_VERIFY(bakeMaterial ? setDefault : true);
-		auto shader = Renderer::GetShaderLibrary()->Get("SharkPBR");
-		m_Material = Material::Create(shader, name);
+		m_Material = Material::Create(Renderer::GetShaderLibrary()->GetLayout("PBR"), MaterialResourceInfo::PBR(), std::move(name));
 		
 		Memory::WriteZero(m_Uniforms);
 		Memory::WriteZero(m_ActiveState);

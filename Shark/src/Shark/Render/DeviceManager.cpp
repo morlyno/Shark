@@ -20,7 +20,12 @@ namespace Shark {
 		switch (api)
 		{
 #if SK_WITH_DX11
-			case nvrhi::GraphicsAPI::D3D11: return Scope<DirectX11DeviceManager>::Create();
+			case nvrhi::GraphicsAPI::D3D11:
+			{
+				#warning DirectX 11 is Deprecated and will be removed soon
+				SK_CORE_VERIFY(false, "DirectX 11 is Deprecated and will be removed soon");
+				return Scope<DirectX11DeviceManager>::Create();
+			}
 #endif
 
 #if SK_WITH_DX12

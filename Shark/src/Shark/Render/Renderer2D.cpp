@@ -7,6 +7,7 @@
 #include "Shark/Render/RenderCommandBuffer.h"
 
 #include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/Pipeline.h"
 #include "Shark/Render/RenderPass.h"
 #include "Shark/Render/FrameBuffer.h"
@@ -111,7 +112,7 @@ namespace Shark {
 			m_QuadPipeline = Pipeline::Create(quadPipelineSpecs, targetFramebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = quadPipelineSpecs.Shader;
+			renderPassSpecification.Layout = quadPipelineSpecs.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = targetFramebuffer;
 			renderPassSpecification.DebugName = quadPipelineSpecs.DebugName;
 
@@ -149,7 +150,7 @@ namespace Shark {
 			m_CirclePipeline = Pipeline::Create(pipelineSpec, targetFramebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = pipelineSpec.Shader;
+			renderPassSpecification.Layout = pipelineSpec.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = targetFramebuffer;
 			renderPassSpecification.DebugName = pipelineSpec.DebugName;
 
@@ -176,7 +177,7 @@ namespace Shark {
 			m_LinePipeline = Pipeline::Create(pipelineSpecs, targetFramebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification specification;
-			specification.Shader = pipelineSpecs.Shader;
+			specification.Layout = pipelineSpecs.Shader->GetLayout();
 			specification.TargetFramebuffer = targetFramebuffer;
 			specification.DebugName = pipelineSpecs.DebugName;
 
@@ -206,7 +207,7 @@ namespace Shark {
 			m_TextPipeline = Pipeline::Create(pipelineSpec, targetFramebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Shader = pipelineSpec.Shader;
+			renderPassSpecification.Layout = pipelineSpec.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = targetFramebuffer;
 			renderPassSpecification.DebugName = pipelineSpec.DebugName;
 			m_TextPass = RenderPass::Create(renderPassSpecification);
@@ -214,7 +215,7 @@ namespace Shark {
 			SK_CORE_VERIFY(m_TextPass->Validate());
 			m_TextPass->Bake();
 
-			m_TextMaterial = Material::Create(pipelineSpec.Shader, "Text");
+			m_TextMaterial = Material::Create(pipelineSpec.Shader->GetLayout(), MaterialResourceInfo::None(), "Text");
 			m_TextMaterial->Set("g_FontAtlas", Renderer::GetBlackTexture()); // #TODO default font
 			m_TextMaterial->Bake();
 
@@ -782,7 +783,7 @@ namespace Shark {
 	{
 		if (batchIndex >= m_Materials.size())
 		{
-			m_Materials.push_back(Material::Create(m_QuadPipeline->GetSpecification().Shader, fmt::format("Renderer2D - Quad-{}", batchIndex)));
+			m_Materials.push_back(Material::Create(m_QuadPipeline->GetSpecification().Shader->GetLayout(), MaterialResourceInfo::None(), fmt::format("Renderer2D - Quad-{}", batchIndex)));
 		}
 
 		auto material = m_Materials[batchIndex];

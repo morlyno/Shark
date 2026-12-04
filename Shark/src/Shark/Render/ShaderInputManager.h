@@ -8,8 +8,6 @@
 #include <nvrhi/nvrhi.h>
 
 namespace Shark {
-	class Shader;
-
 	class RendererResource;
 	class ConstantBuffer;
 	class StorageBuffer;
@@ -58,21 +56,10 @@ namespace Shark {
 		ShaderInputType Type = ShaderInputType::None;
 		std::vector<InputResource> Items;
 
-		void Set(Ref<RendererResource> resource, RenderInputType type, uint32_t arrayIndex);
-		void Set(const InputViewArgs& args, uint32_t arrayIndex);
-
-		void Set(uint32_t arrayIndex, Ref<ConstantBuffer> constantBuffer, const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<StorageBuffer> storageBuffer,   const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<Sampler> sampler,               const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<ViewableResource> viewable,     const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<Image2D> image,                 const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<ImageView> imageView,           const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<Texture2D> texture,             const InputViewArgs& viewArgs = {});
-		void Set(uint32_t arrayIndex, Ref<TextureCube> textureCube,       const InputViewArgs& viewArgs = {});
-
 		bool IsSame(uint32_t arrayIndex, Ref<RendererResource> resource, const InputViewArgs& viewArgs = {}) const;
 
 		BindingSetInput() = default;
+		BindingSetInput(ShaderInputType type, size_t arraySize);
 	};
 
 	struct InputUpdate
@@ -107,7 +94,7 @@ namespace Shark {
 
 	struct ShaderInputManagerSpecification
 	{
-		Ref<Shader> Shader;
+		Ref<BindingLayout> Layout;
 
 		uint32_t StartSet = 1;
 		uint32_t EndSet = nvrhi::c_MaxBindingLayouts;
@@ -145,32 +132,32 @@ namespace Shark {
 		void Update(std::span<const InputUpdate> updates, bool force = false);
 		bool Validate() const;
 
-		void SetInput(const std::string& name, Ref<ConstantBuffer>   constantBuffer, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<StorageBuffer>    storageBuffer,  uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<ViewableResource> viewable,       uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Image2D>          image,          uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<ImageView>        imageView,      uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Texture2D>        texture,        uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<TextureCube>      textureCube,    uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Sampler>          sampler,        uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ConstantBuffer>   constantBuffer, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<StorageBuffer>    storageBuffer,  uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ViewableResource> viewable,       uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Image2D>          image,          uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ImageView>        imageView,      uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Texture2D>        texture,        uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<TextureCube>      textureCube,    uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Sampler>          sampler,        uint32_t arrayIndex = 0);
 
-		void SetInput(const std::string& name, Ref<ViewableResource> viewable,    const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Image2D>          image,       const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<ImageView>        imageView,   const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Texture2D>        texture,     const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<TextureCube>      textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ViewableResource> viewable,    const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Image2D>          image,       const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ImageView>        imageView,   const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Texture2D>        texture,     const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<TextureCube>      textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
 
 		uint32_t GetUpdateCount() const { return static_cast<uint32_t>(m_Updates.size()); }
-		uint32_t GetInputCount() const { return static_cast<uint32_t>(m_InputInfos.size()); }
+		uint32_t GetInputCount() const { return m_InputCount; }
 
 		uint32_t GetStartSet() const { return m_Specification.StartSet; }
 		uint32_t GetEndSet() const { return m_Specification.EndSet; }
 		nvrhi::BindingSetHandle GetHandle(uint32_t set) const { return m_Handles[set]; }
 
-		RefArg<Shader> GetShader() const { return m_Specification.Shader; }
+		RefArg<BindingLayout> GetLayout() const { return m_Specification.Layout; }
 
 	private:
-		const ShaderInputInfo* GetInputInfo(const std::string& name) const;
+		void SetInput(std::string_view name, Ref<RendererResource> resource, RenderInputType type, const InputViewArgs& viewArgs, uint32_t arrayIndex);
 		bool IsWritable(const InputResource& input) const;
 
 	private:
@@ -189,7 +176,6 @@ namespace Shark {
 		std::map<GraphicsBinding, BindingSetInput> m_Inputs;
 		std::vector<InputUpdate> m_Updates;
 
-		std::unordered_map<std::string, const ShaderInputInfo*> m_InputInfos;
 	};
 
 }

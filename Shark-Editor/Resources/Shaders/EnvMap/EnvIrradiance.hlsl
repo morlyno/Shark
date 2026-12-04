@@ -1,8 +1,8 @@
 #pragma layout : renderpass
 #pragma stage : compute
 
-#include "EnvMapCommon.hlslh"
-#include "Core/Samplers.hlslh"
+#include "EnvMapCommon.hlsl"
+#include "Core/Samplers.hlsl"
 
 struct Uniforms
 {

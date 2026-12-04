@@ -3,45 +3,12 @@
 
 #include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
-#include "Shark/Render/Texture.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/ShaderCompiler/ShaderCompiler.h"
 
 #include "Shark/Debug/Profiler.h"
 
 namespace Shark {
-
-	template<auto Value>
-	struct Equals
-	{
-		constexpr bool operator()(const auto& other) const { return Value == other; }
-	};
-
-	namespace utils {
-
-		nvrhi::BindingSetHandle CreateSamplerBindingSet(nvrhi::IBindingLayout* layout)
-		{
-			const auto& samplers = Renderer::GetSamplers();
-			const auto& desc = *layout->getDesc();
-
-			SK_CORE_VERIFY(desc.bindings.size() == 6);
-			SK_CORE_VERIFY(std::ranges::all_of(desc.bindings, Equals<nvrhi::ResourceType::Sampler>{}, [](const auto& b) { return b.type; }));
-
-			nvrhi::BindingSetDesc set;
-			set.trackLiveness = false;
-			set.bindings = {
-				nvrhi::BindingSetItem::Sampler(desc.bindings[0].slot, samplers.NearestRepeat->GetHandle()),
-				nvrhi::BindingSetItem::Sampler(desc.bindings[1].slot, samplers.NearestClamp->GetHandle()),
-				nvrhi::BindingSetItem::Sampler(desc.bindings[2].slot, samplers.NearestMirrorRepeat->GetHandle()),
-				nvrhi::BindingSetItem::Sampler(desc.bindings[3].slot, samplers.LinearRepeat->GetHandle()),
-				nvrhi::BindingSetItem::Sampler(desc.bindings[4].slot, samplers.LinearClamp->GetHandle()),
-				nvrhi::BindingSetItem::Sampler(desc.bindings[5].slot, samplers.LinearMirrorRepeat->GetHandle()),
-			};
-
-			auto device = Renderer::GetGraphicsDevice();
-			return device->createBindingSet(set, layout);
-		}
-
-	}
 
 	Shader::Shader(Scope<CompilerResult> result, const std::string& name)
 		: m_Name(name)
@@ -50,21 +17,6 @@ namespace Shark {
 
 		m_ReflectionData = result->Reflection;
 		m_LayoutMode = result->LayoutMode;
-
-		CreateBindingLayout();
-
-		// #TODO #Renderer bad implementation because d3d11...
-		for (const auto& bindingName : result->RequestedBindingSets)
-		{
-			if (bindingName == "samplers")
-			{
-				m_RequestedBindingSets[3] = utils::CreateSamplerBindingSet(GetBindingLayout(3));
-				SK_CORE_VERIFY(m_RequestedBindingSets[3]);
-				continue;
-			}
-
-			SK_CORE_ASSERT(false, "Invalid bind '{}'", bindingName);
-		}
 
 		auto deviceManager = Renderer::GetDeviceManager();
 		auto device = deviceManager->GetDevice();
@@ -93,92 +45,53 @@ namespace Shark {
 		return nullptr;
 	}
 
-	void Shader::CreateBindingLayout()
+	Ref<BindingLayout> Shader::CreateLayout(std::string name) const
 	{
-		SK_PROFILE_FUNCTION();
+		if (name.empty())
+			name = GetName();
 
-		m_LayoutMapping.fill(-1);
+		return Ref<BindingLayout>::Create(m_ReflectionData, m_LayoutMode, std::move(name));
+	}
 
-		auto deviceManager = Renderer::GetDeviceManager();
-		auto device = deviceManager->GetDevice();
+	void Shader::SetLayout(RefArg<BindingLayout> layout)
+	{
+		m_BindingLayout = layout;
+	}
 
-		const bool usesOffsets = deviceManager->GetGraphicsAPI() == nvrhi::GraphicsAPI::D3D11;
-
-		static D3D11BindingSetOffsets s_NullOffsets = {};
-		const D3D11BindingSetOffsets* bindingOffsets = &s_NullOffsets;
-
-		for (uint32_t set = 0; set < m_ReflectionData.BindingLayouts.size(); set++)
+	auto Shader::GetLayout() -> RefArg<BindingLayout>
+	{
+		if (!m_BindingLayout)
 		{
-			const auto& layout = m_ReflectionData.BindingLayouts[set];
-
-			nvrhi::BindingLayoutDesc layoutDesc;
-			layoutDesc.registerSpace = set;
-			layoutDesc.registerSpaceIsDescriptorSet = true;
-
-			if (usesOffsets)
-				bindingOffsets = &layout.BindingOffsets;
-
-			if (set == 0 && m_ReflectionData.PushConstant)
-			{
-				auto& pushConstant = *m_ReflectionData.PushConstant;
-				layoutDesc.visibility |= pushConstant.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::PushConstants(pushConstant.Slot, pushConstant.StructSize));
-			}
-
-			for (const auto& [slot, layoutItem] : layout.ConstantBuffers)
-			{
-				layoutDesc.visibility |= layoutItem.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(layoutItem.Slot + bindingOffsets->ConstantBuffer));
-			}
-
-			for (const auto& [slot, layoutItem] : layout.StorageBuffers)
-			{
-				layoutDesc.visibility |= layoutItem.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(layoutItem.Slot + bindingOffsets->ShaderResource));
-			}
-
-			for (const auto& [slot, layoutItem] : layout.Images)
-			{
-				layoutDesc.visibility |= layoutItem.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(layoutItem.Slot + bindingOffsets->ShaderResource).setSize(layoutItem.ArraySize));
-			}
-
-			for (const auto& [slot, layoutItem] : layout.StorageImages)
-			{
-				layoutDesc.visibility |= layoutItem.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_UAV(layoutItem.Slot + bindingOffsets->UnorderedAccess).setSize(layoutItem.ArraySize));
-			}
-
-			for (const auto& [slot, layoutItem] : layout.Samplers)
-			{
-				layoutDesc.visibility |= layoutItem.Stage;
-				layoutDesc.addItem(nvrhi::BindingLayoutItem::Sampler(layoutItem.Slot + bindingOffsets->Sampler).setSize(layoutItem.ArraySize));
-			}
-
-			if (layoutDesc.bindings.empty())
-				continue;
-
-			nvrhi::BindingLayoutHandle bindingLayout = device->createBindingLayout(layoutDesc);
-			m_BindingLayouts.push_back(bindingLayout);
-			m_LayoutMapping[set] = static_cast<int>(m_BindingLayouts.size()) - 1;
+			m_BindingLayout = CreateLayout();
+			m_BindingLayout->Compatible(this);
 		}
 
-		if (m_BindingLayouts.empty() && m_ReflectionData.PushConstant)
-		{
-			nvrhi::BindingLayoutDesc layoutDesc;
-			layoutDesc.visibility = m_ReflectionData.PushConstant->Stage;
-			layoutDesc.addItem(nvrhi::BindingLayoutItem::PushConstants(m_ReflectionData.PushConstant->Slot, m_ReflectionData.PushConstant->StructSize));
+		return m_BindingLayout;
+	}
 
-			nvrhi::BindingLayoutHandle bindingLayout = device->createBindingLayout(layoutDesc);
-			m_BindingLayouts.push_back(bindingLayout);
-			m_LayoutMapping[0] = 0;
-		}
+	auto Shader::GetBindingLayouts() -> const nvrhi::BindingLayoutVector&
+	{
+		return GetLayout()->GetHandle();
+	}
 
+	auto Shader::GetBindingLayoutsCached() const -> const nvrhi::BindingLayoutVector&
+	{
+		SK_CORE_VERIFY(m_BindingLayout, "Binding layout was not created. Call GetLayout, SetLayout or GetBindingLayouts before");
+		return m_BindingLayout->GetHandle();
 	}
 
 	//////////////////////////////////////////////////////////////////////////
 	//// Shader Library
 	//////////////////////////////////////////////////////////////////////////
+
+	ShaderLibrary::ShaderLibrary()
+	{
+
+	}
+
+	ShaderLibrary::~ShaderLibrary()
+	{
+	}
 
 	Ref<Shader> ShaderLibrary::Load(const std::filesystem::path& filepath, const LoadArgs& options)
 	{
@@ -203,17 +116,42 @@ namespace Shark {
 		return shader;
 	}
 
-	Ref<Shader> ShaderLibrary::Get(const std::string& name)
+	Ref<Shader> ShaderLibrary::Get(std::string_view name)
 	{
 		SK_CORE_VERIFY(Exists(name), "The shader {} is not loaded!", name);
 		return m_ShaderMap.at(name);
 	}
 
-	Ref<Shader> ShaderLibrary::TryGet(const std::string& name)
+	Ref<Shader> ShaderLibrary::TryGet(std::string_view name)
 	{
 		if (Exists(name))
 			return m_ShaderMap.at(name);
 		return nullptr;
+	}
+
+	RefArg<BindingLayout> ShaderLibrary::RegisterLayout(std::string name, Ref<Shader> shader)
+	{
+		if (m_LayoutMap.contains(name))
+		{
+			SK_CORE_ERROR_TAG(Log::Tag::Renderer, "ShaderLibrary.RegisterLayout called with already registered name '{}'. Continue with registered layout");
+			return m_LayoutMap.at(name);
+		}
+
+		auto& layout = m_LayoutMap[name];
+		layout = shader->CreateLayout(std::move(name));
+		return layout;
+	}
+
+	RefArg<BindingLayout> ShaderLibrary::GetLayout(std::string_view name)
+	{
+		SK_CORE_ASSERT(m_LayoutMap.contains(name) == true);
+		return m_LayoutMap.at(name);
+	}
+
+	void ShaderLibrary::Clear()
+	{
+		m_ShaderMap.clear();
+		m_LayoutMap.clear();
 	}
 
 }

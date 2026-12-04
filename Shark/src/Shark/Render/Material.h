@@ -2,10 +2,14 @@
 
 #include "Shark/Core/Base.h"
 #include "Shark/Core/Buffer.h"
+#include "Shark/Core/stl.h"
+
 #include "Shark/Render/ShaderInputManager.h"
 
+#include <choc/containers/choc_SmallVector.h>
+
 namespace Shark {
-	class Shader;
+	class BindingLayout;
 	
 	class Image2D;
 	class Texture2D;
@@ -18,10 +22,24 @@ namespace Shark {
 
 namespace Shark {
 
+	struct MaterialResourceInfo
+	{
+		struct BufferInfo
+		{
+			std::string Name;
+			uint64_t    StructSize = 0;
+		};
+
+		choc::SmallVector<BufferInfo, 1> Buffers;
+
+		static MaterialResourceInfo None();
+		static MaterialResourceInfo PBR();
+	};
+
 	class Material : public RefCount
 	{
 	public:
-		static Ref<Material> Create(Ref<Shader> shader, const std::string& name = {}) { return Ref<Material>::Create(shader, name); }
+		static Ref<Material> Create(RefArg<BindingLayout> layout, const MaterialResourceInfo& resourceInfo, std::string name = {}) { return Ref<Material>::Create(layout, resourceInfo, std::move(name)); }
 
 	public:
 		void Bake();
@@ -29,32 +47,32 @@ namespace Shark {
 		void Update();
 		bool Validate() const;
 
-		Ref<Shader> GetShader() const { return m_Shader; }
+		RefArg<BindingLayout> GetLayout() const { return m_Layout; }
 		const std::string& GetName() const { return m_Name; }
-		void SetName(const std::string& name) { m_Name = name; }
+		void SetName(std::string name) { m_Name = std::move(name); }
 		ShaderInputManager& GetInputManager() { return m_InputManager; }
 		const ShaderInputManager& GetInputManager() const { return m_InputManager; }
 
-		void Set(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex = 0);
-		void Set(const std::string& name, Ref<Texture2D> texture, uint32_t arrayIndex = 0);
-		void Set(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex = 0);
-		void Set(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex = 0);
+		void Set(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex = 0);
+		void Set(std::string_view name, RefArg<Texture2D> texture, uint32_t arrayIndex = 0);
+		void Set(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex = 0);
+		void Set(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex = 0);
 
-		void SetInput(const std::string& name, Ref<ViewableResource> viewable,    const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<TextureCube>      textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ViewableResource> viewable,    const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<TextureCube>      textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
 
-		void Set(const std::string& name, const Buffer data);
+		void Set(std::string_view name, const Buffer data);
 
 	public:
-		Material(Ref<Shader> shader, const std::string& name);
+		Material(RefArg<BindingLayout> layout, const MaterialResourceInfo& resourceInfo, std::string name);
 		~Material();
 
 	private:
-		Ref<Shader> m_Shader;
-		ShaderInputManager m_InputManager;
-		std::unordered_map<std::string, Ref<ConstantBuffer>> m_ConstantBuffers;
-
 		std::string m_Name;
+
+		Ref<BindingLayout> m_Layout;
+		ShaderInputManager m_InputManager;
+		stl::unordered_map<std::string, Ref<ConstantBuffer>> m_ConstantBuffers;
 	};
 
 }

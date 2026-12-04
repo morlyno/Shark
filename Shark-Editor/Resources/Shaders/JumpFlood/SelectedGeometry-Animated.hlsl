@@ -5,7 +5,7 @@
 
 #pragma stage : vertex
 
-#include "Core/Bindings/Camera.hlslh"
+#include "Core/Bindings/Camera.hlsl"
 
 struct Mesh
 {

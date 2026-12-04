@@ -25,7 +25,7 @@ struct PixelOutput
     uint ID : SV_Target1;
 };
 
-#include "Core/Bindings/Buffers.hlslh"
+#include "Core/Bindings/Buffers.hlsl"
 
 #pragma stage : Vertex
 
@@ -50,7 +50,7 @@ VertexToPixel main(VertexInput Input)
 
 #pragma stage : Pixel
 
-#include "Core/Bindings/PBRMaterial.hlslh"
+#include "Core/Bindings/PBRMaterial.hlsl"
 
 uniform TextureCube u_IrradianceMap : register(t0, space2);
 uniform TextureCube u_RadianceMap : register(t1, space2);

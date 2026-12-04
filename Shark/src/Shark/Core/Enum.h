@@ -17,15 +17,10 @@ namespace Shark {
 
 	namespace Enum {
 		
-		template<typename T>
-		constexpr std::underlying_type_t<T> Underlying(T value) noexcept {
-			return static_cast<std::underlying_type_t<T>>(value);
-		}
-
 		template<Concepts::EnumFlag TFlag>
 		constexpr bool HasFlag(TFlag flags, TFlag flag)
 		{
-			return static_cast<TFlag>(Underlying(flags) & Underlying(flag)) == flag;
+			return static_cast<TFlag>(std::to_underlying(flags) & std::to_underlying(flag)) == flag;
 		}
 
 		template<typename E, typename T>
@@ -36,25 +31,25 @@ namespace Shark {
 	template<Concepts::EnumFlag T>
 	constexpr T operator~(T rhs)
 	{
-		return static_cast<T>(~Enum::Underlying(rhs));
+		return static_cast<T>(~std::to_underlying(rhs));
 	}
 
 	template<Concepts::EnumFlag T>
 	constexpr T operator|(T lhs, T rhs)
 	{
-		return static_cast<T>(Enum::Underlying(lhs) | Enum::Underlying(rhs));
+		return static_cast<T>(std::to_underlying(lhs) | std::to_underlying(rhs));
 	}
 
 	template<Concepts::EnumFlag T>
 	constexpr T operator&(T lhs, T rhs)
 	{
-		return static_cast<T>(Enum::Underlying(lhs) & Enum::Underlying(rhs));
+		return static_cast<T>(std::to_underlying(lhs) & std::to_underlying(rhs));
 	}
 
 	template<Concepts::EnumFlag T>
 	constexpr T operator^(T lhs, T rhs)
 	{
-		return static_cast<T>(Enum::Underlying(lhs) ^ Enum::Underlying(rhs));
+		return static_cast<T>(std::to_underlying(lhs) ^ std::to_underlying(rhs));
 	}
 
 	template<Concepts::EnumFlag T>
@@ -90,7 +85,7 @@ namespace Shark {
 			constexpr Flags& Set(T flag, bool set);
 
 			constexpr T Enum() const { return m_Flags; }
-			constexpr std::underlying_type_t<T> Underlying() const { return Enum::Underlying(m_Flags); }
+			constexpr std::underlying_type_t<T> Underlying() const { return std::to_underlying(m_Flags); }
 
 			constexpr operator T() const { return m_Flags; }
 
@@ -251,13 +246,13 @@ namespace Shark::Enum {
 	template<Concepts::Enum T>
 	constexpr bool Flags<T>::Has(T flag) const
 	{
-		return static_cast<T>(Underlying() & Underlying(flag)) == flag;
+		return static_cast<T>(Underlying() & std::to_underlying(flag)) == flag;
 	}
 
 	template<Concepts::Enum T>
 	constexpr Flags<T>& Flags<T>::Set(T flag)
 	{
-		m_Flags = static_cast<T>(Underlying() | Underlying(flag));
+		m_Flags = static_cast<T>(Underlying() | std::to_underlying(flag));
 		return *this;
 	}
 
@@ -265,9 +260,9 @@ namespace Shark::Enum {
 	constexpr Flags<T>& Flags<T>::Set(T flag, bool set)
 	{
 		if (set)
-			m_Flags = static_cast<T>(Underlying() | Underlying(flag));
+			m_Flags = static_cast<T>(Underlying() | std::to_underlying(flag));
 		else
-			m_Flags = static_cast<T>(Underlying() & ~Underlying(flag));
+			m_Flags = static_cast<T>(Underlying() & ~std::to_underlying(flag));
 		return *this;
 	}
 

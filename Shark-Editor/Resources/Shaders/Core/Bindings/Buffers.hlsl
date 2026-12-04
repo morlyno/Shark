@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Camera.hlslh"
+#include "Camera.hlsl"
 
  //////////////////////////
 /// ==== Bindings ==== ///

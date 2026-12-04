@@ -1,7 +1,7 @@
 #pragma stage : compute
 
-#include "EnvMapCommon.hlslh"
-#include "Core/Samplers.hlslh"
+#include "EnvMapCommon.hlsl"
+#include "Core/Samplers.hlsl"
 
 static const uint SampleCount = 1024;
 

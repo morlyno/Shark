@@ -1,7 +1,7 @@
 #pragma layout : renderpass
 #pragma stage : compute
 
-#include "Core/Texture.hlslh"
+#include "Core/Texture.hlsl"
 
 static const float PI = 3.141592;
 static const float TwoPI = 2 * PI;

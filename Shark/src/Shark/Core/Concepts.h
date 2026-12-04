@@ -120,6 +120,12 @@ namespace Shark {
 		{ std::forward<T>(str) } -> std::convertible_to<std::string_view>;
 	};
 
+	template<typename T, typename... Others>
+	concept any_of = (std::same_as<T, Others> || ...);
+
+	template<typename T, typename... Others>
+	concept all_of = (std::same_as<T, Others> && ...);
+
 }
 
 namespace Shark::Tuple {

@@ -4,8 +4,8 @@
 #include "Shark/Render/ShaderInputManager.h"
 
 namespace Shark {
-	class Shader;
 	class FrameBuffer;
+	class BindingLayout;
 
 	class ConstantBuffer;
 	class StorageBuffer;
@@ -19,7 +19,7 @@ namespace Shark {
 
 	struct RenderPassSpecification
 	{
-		Ref<Shader> Shader;
+		Ref<BindingLayout> Layout;
 		Ref<FrameBuffer> TargetFramebuffer;
 		std::string DebugName;
 	};
@@ -34,17 +34,17 @@ namespace Shark {
 		void Update();
 		void UpdateDescriptors();
 
-		void SetInput(const std::string& name, Ref<ConstantBuffer> constantBuffer);
-		void SetInput(const std::string& name, Ref<StorageBuffer> storageBuffer);
-		void SetInput(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Texture2D> image, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ConstantBuffer> constantBuffer);
+		void SetInput(std::string_view name, RefArg<StorageBuffer> storageBuffer);
+		void SetInput(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Texture2D> image, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex = 0);
 
 		RefArg<Image2D> GetOutput(uint32_t index) const;
 		RefArg<Image2D> GetDepthOutput() const;
 
-		Ref<Shader> GetShader() const;
+		RefArg<BindingLayout> GetLayout() const;
 		RefArg<FrameBuffer> GetTargetFramebuffer() const;
 		void SetTargetFramebuffer(Ref<FrameBuffer> targetFramebuffer);
 

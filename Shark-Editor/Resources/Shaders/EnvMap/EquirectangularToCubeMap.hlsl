@@ -1,8 +1,8 @@
 #pragma layout : renderpass
 #pragma stage : compute
 
-#include "EnvMapCommon.hlslh"
-#include "Core/Samplers.hlslh"
+#include "EnvMapCommon.hlsl"
+#include "Core/Samplers.hlsl"
 
 RWTexture2DArray<float4> o_CubeMap : register(u0);
 Texture2D<float4> u_Equirect : register(t0);

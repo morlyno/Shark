@@ -1,14 +1,13 @@
 #include "skpch.h"
 #include "DescriptorSetManager.h"
 
-#include "Shark/Core/Timer.h"
-
-#include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
-#include "Shark/Render/Shader.h"
+#include "Shark/Render/BindingLayout.h"
 
 #include "Shark/Utils/Utilities.h"
 #include "Shark/Utils/String.h"
+
+#include <tuple>
 
 namespace Shark {
 
@@ -35,7 +34,7 @@ namespace Shark {
 			return sampler != nullptr;
 		}
 
-		static bool InputCompadible(const nvrhi::BindingSetItem& descriptor, const ShaderInputInfo& info)
+		static bool InputCompadible(const nvrhi::BindingSetItem& descriptor, const DescriptorInfo& info)
 		{
 			switch (info.Type)
 			{
@@ -118,21 +117,19 @@ namespace Shark {
 
 	}
 
-	DescriptorSetManager::DescriptorSetManager(Ref<Shader> shader, uint32_t set, const std::string& debugName)
-		: m_Shader(shader), m_Set(set), m_DebugName(debugName)
+	DescriptorSetManager::DescriptorSetManager(Ref<BindingLayout> layout, uint32_t set, const std::string& debugName)
+		: m_Layout(layout), m_Set(&layout->GetSet(set)), m_DescriptorSetIndex(set), m_DebugName(debugName)
 	{
-		ScopedTimer timer("DescriptorSetManager ctor");
+		SK_CORE_VERIFY(m_Layout->ContainsSet(m_DescriptorSetIndex));
 
-		const auto& reflection = shader->GetReflectionData();
-		SK_CORE_VERIFY(shader->HasLayout(m_Set));
+		const auto& setLayout = m_Layout->GetSet(set);
 
-		const auto& layout = reflection.BindingLayouts[set];
-		auto infos = layout.InputInfos |
+		auto infos = setLayout.GetInfos() |
 			std::views::values |
 			std::views::transform(Projection::ToAddress) |
 			std::ranges::to<std::vector>();
 
-		std::ranges::sort(infos, std::ranges::less{}, [](const ShaderInputInfo* info)
+		std::ranges::sort(infos, std::ranges::less{}, [](const BindingLayout::Info* info)
 		{
 			return std::tie(info->GraphicsType, info->Slot);
 		});
@@ -147,15 +144,11 @@ namespace Shark {
 				descriptorCount += info->Count;
 		}
 
-		const bool includePushConstant = set == 0 && reflection.PushConstant;
+		const bool includePushConstant = set == 0 && m_Layout->HasPushConstant();
 		if (includePushConstant)
 			m_Descriptors.bindings.reserve(descriptorCount + 1);
 
 		m_Descriptors.bindings.resize(descriptorCount);
-
-		D3D11BindingSetOffsets offsets = {};
-		if (Renderer::GetDeviceManager()->GetGraphicsAPI() == nvrhi::GraphicsAPI::D3D11)
-			offsets = layout.BindingOffsets;
 
 		uint32_t index = 0;
 		for (const auto& info : infos)
@@ -165,12 +158,12 @@ namespace Shark {
 
 			switch (info->Type)
 			{
-				case ShaderInputType::Sampler:        m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Sampler(info->Slot + offsets.Sampler, nullptr);                     break;
-				case ShaderInputType::Image:          m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_SRV(info->Slot + offsets.ShaderResource, nullptr);          break;
-				case ShaderInputType::Texture:        m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_SRV(info->Slot + offsets.ShaderResource, nullptr);          break;
-				case ShaderInputType::StorageImage:   m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_UAV(info->Slot + offsets.UnorderedAccess, nullptr);         break;
-				case ShaderInputType::ConstantBuffer: m_Descriptors.bindings[index] = nvrhi::BindingSetItem::ConstantBuffer(info->Slot + offsets.ConstantBuffer, nullptr);       break;
-				case ShaderInputType::StorageBuffer:  m_Descriptors.bindings[index] = nvrhi::BindingSetItem::StructuredBuffer_SRV(info->Slot + offsets.ShaderResource, nullptr); break;
+				case ShaderInputType::Sampler:        m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Sampler(info->Slot, nullptr);              break;
+				case ShaderInputType::Image:          m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_SRV(info->Slot, nullptr);          break;
+				case ShaderInputType::Texture:        m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_SRV(info->Slot, nullptr);          break;
+				case ShaderInputType::StorageImage:   m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Texture_UAV(info->Slot, nullptr);          break;
+				case ShaderInputType::ConstantBuffer: m_Descriptors.bindings[index] = nvrhi::BindingSetItem::ConstantBuffer(info->Slot, nullptr);       break;
+				case ShaderInputType::StorageBuffer:  m_Descriptors.bindings[index] = nvrhi::BindingSetItem::StructuredBuffer_SRV(info->Slot, nullptr); break;
 			}
 
 			for (uint32_t i = 1; i < info->Count; i++)
@@ -183,7 +176,7 @@ namespace Shark {
 
 			if (info->Type == ShaderInputType::Texture)
 			{
-				m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Sampler(info->Slot + offsets.Sampler, nullptr);
+				m_Descriptors.bindings[index] = nvrhi::BindingSetItem::Sampler(info->Slot, nullptr);
 
 				for (uint32_t i = 1; i < info->Count; i++)
 				{
@@ -198,7 +191,7 @@ namespace Shark {
 
 		if (includePushConstant)
 		{
-			const auto& push = *reflection.PushConstant;
+			const auto& push = m_Layout->GetPushConstant();
 			m_Descriptors.bindings.push_back(
 				nvrhi::BindingSetItem::PushConstants(
 					push.Slot,
@@ -218,22 +211,21 @@ namespace Shark {
 	{
 		auto device = Renderer::GetGraphicsDevice();
 
-		nvrhi::IBindingLayout* layout = m_Shader->GetBindingLayout(m_Set);
+		nvrhi::IBindingLayout* layout = m_Layout->GetHandle(m_DescriptorSetIndex);
 		m_Handle = device->createBindingSet(m_Descriptors, layout);
-		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'{}] Binding set created", m_DebugName, m_Set);
+		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'{}] Binding set created", m_DebugName, m_DescriptorSetIndex);
 
 		m_Pending = false;
 	}
 
 	bool DescriptorSetManager::Validate()
 	{
-		const auto& layout = m_Shader->GetReflectionData().BindingLayouts[m_Set];
 		const auto& descriptors = m_Descriptors.bindings;
 
 		fmt::memory_buffer error;
 		fmt::appender stream = error;
 		
-		for (const auto& inputInfo : m_InputInfos | std::views::values)
+		for (const auto* inputInfo : m_Set->GetInfos() | std::views::values | std::views::transform(Projection::ToAddress))
 		{
 			const uint32_t index = m_InputIndex.at({ inputInfo->GraphicsType, inputInfo->Slot });
 			const auto& descriptor = descriptors[index];
@@ -242,8 +234,7 @@ namespace Shark {
 			{
 				if (inputInfo->Type == ShaderInputType::Texture)
 				{
-					const auto& sampledImage = layout.SampledImages.at(inputInfo->Slot);
-					fmt::format_to(stream, " - Descriptor for (t{} s{}) index {} is null\n", sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, descriptor.arrayElement);
+					fmt::format_to(stream, " - Descriptor for (t{} s{}) index {} is null\n", inputInfo->Slot, inputInfo->Slot, descriptor.arrayElement);
 					fmt::format_to(stream, "   Required is Texture '{}'\n", inputInfo->Name);
 				}
 				else
@@ -258,8 +249,7 @@ namespace Shark {
 			{
 				if (inputInfo->Type == ShaderInputType::Texture)
 				{
-					const auto& sampledImage = layout.SampledImages.at(inputInfo->Slot);
-					fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", sampledImage.Name, sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, descriptor.arrayElement);
+					fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", inputInfo->Name, inputInfo->Slot, inputInfo->Slot, descriptor.arrayElement);
 					fmt::format_to(stream, "   Required is Texture\n");
 				}
 				else
@@ -275,15 +265,13 @@ namespace Shark {
 
 				if (!samplerDescriptor.resourceHandle)
 				{
-					const auto& sampledImage = layout.SampledImages.at(inputInfo->Slot);
-					fmt::format_to(stream, " - Input for (t{} s{}) index {} is null\n", sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, descriptor.arrayElement);
+					fmt::format_to(stream, " - Input for (t{} s{}) index {} is null\n", inputInfo->Slot, inputInfo->Slot, descriptor.arrayElement);
 					fmt::format_to(stream, "   Required is Texture '{}' but Sampler is null\n", inputInfo->Name);
 				}
 
 				if (!utils::IsSamplerDescriptor(samplerDescriptor))
 				{
-					const auto& sampledImage = layout.SampledImages.at(inputInfo->Slot);
-					fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", sampledImage.Name, sampledImage.SeparateImage.Slot, sampledImage.SeparateSampler.Slot, descriptor.arrayElement);
+					fmt::format_to(stream, " - Incompatible type for '{}' (t{}, s{}) index {}\n", inputInfo->Name, inputInfo->Slot, inputInfo->Slot, descriptor.arrayElement);
 					fmt::format_to(stream, "   Required is Texture but Sampler is Invalid");
 				}
 			}
@@ -293,7 +281,7 @@ namespace Shark {
 		{
 			std::string msg = fmt::to_string(error);
 			String::StripBack(msg, "\n");
-			SK_CORE_ERROR_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Invalid descriptors for shader '{}' in set {}\n{}", m_DebugName, m_Shader->GetName(), m_Set, msg);
+			SK_CORE_ERROR_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Invalid descriptors for shader '{}' in set {}\n{}", m_DebugName, m_Layout->GetName(), m_DescriptorSetIndex, msg);
 			return false;
 		}
 
@@ -311,7 +299,7 @@ namespace Shark {
 
 	InputKey DescriptorSetManager::GetInputKey(std::string_view name, uint32_t arrayIndex)
 	{
-		auto info = GetInputInfo(name);
+		const auto* info = m_Layout->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}' not found", m_DebugName, name);
@@ -331,7 +319,7 @@ namespace Shark {
 
 	nvrhi::BindingSetItem* DescriptorSetManager::GetDescriptor(std::string_view name)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto* info = m_Layout->FindInfo(name);
 		if (!info)
 			return nullptr;
 
@@ -340,7 +328,7 @@ namespace Shark {
 
 	nvrhi::BindingSetItem* DescriptorSetManager::GetDescriptor(std::string_view name, uint32_t arrayIndex)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto* info = m_Layout->FindInfo(name);
 		if (!info)
 			return nullptr;
 
@@ -462,7 +450,7 @@ namespace Shark {
 
 	void DescriptorSetManager::SetInput(std::string_view name, nvrhi::TextureHandle texture, uint32_t arrayIndex)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto& info = m_Set->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}' not found", m_DebugName, name);
@@ -476,7 +464,7 @@ namespace Shark {
 
 	void DescriptorSetManager::SetInput(std::string_view name, nvrhi::BufferHandle buffer, uint32_t arrayIndex)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto& info = m_Set->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}' not found", m_DebugName, name);
@@ -490,7 +478,7 @@ namespace Shark {
 
 	void DescriptorSetManager::SetInput(std::string_view name, nvrhi::SamplerHandle sampler, uint32_t arrayIndex)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto& info = m_Set->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}' not found", m_DebugName, name);
@@ -505,7 +493,7 @@ namespace Shark {
 
 	void DescriptorSetManager::SetInput(std::string_view name, nvrhi::SamplerHandle sampler, uint32_t arrayIndex, bool textureSampler)
 	{
-		const auto* info = GetInputInfo(name);
+		const auto& info = m_Set->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}' not found", m_DebugName, name);
@@ -520,7 +508,7 @@ namespace Shark {
 
 	void DescriptorSetManager::SetInput(const InputKey& key, nvrhi::ResourceHandle resource, bool isTextureSampler)
 	{
-		const auto* info = GetInputInfo(key.Slot, key.Type);
+		const auto& info = GetInputInfo(key.Slot, key.Type);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[DescriptorSetManager '{}'] Input '{}{}' not found", m_DebugName, utils::GetBindingPrefix(key.Type), key.Slot);
@@ -532,30 +520,16 @@ namespace Shark {
 		m_Descriptors.bindings[index].resourceHandle = resource;
 	}
 
-	const ShaderInputInfo* DescriptorSetManager::GetInputInfo(std::string_view name) const
-	{
-		const auto& layout = GetReflectionLayout();
-		const auto i = layout.InputInfos.find(std::string(name));
-		if (i != layout.InputInfos.end())
-			return &i->second;
-		return nullptr;
-	}
-
-	const ShaderInputInfo* DescriptorSetManager::GetInputInfo(uint32_t slot, GraphicsResourceType graphicsType) const
+	const DescriptorInfo* DescriptorSetManager::GetInputInfo(uint32_t slot, GraphicsResourceType graphicsType) const
 	{
 		if (m_InputInfos.contains({ graphicsType, slot }))
 			return m_InputInfos.at({ graphicsType, slot });
 		return nullptr;
 	}
 
-	const ShaderBindingLayout& DescriptorSetManager::GetReflectionLayout() const
-	{
-		return m_Shader->GetReflectionData().BindingLayouts[m_Set];
-	}
-
 	std::optional<uint32_t> DescriptorSetManager::GetInputIndex(std::string_view name) const
 	{
-		const auto* info = GetInputInfo(name);
+		const auto* info = m_Set->FindInfo(name);
 		if (info)
 			return GetIndexFor(info);
 		return std::nullopt;
@@ -563,35 +537,16 @@ namespace Shark {
 
 	std::pair<GraphicsResourceType, uint32_t> DescriptorSetManager::GetBindingFromIndex(uint32_t index) const
 	{
-		if (Renderer::GetDeviceManager()->GetGraphicsAPI() == nvrhi::GraphicsAPI::D3D11)
-		{
-			// #renderer-d3d11 
-			const auto& offsets = m_Shader->GetReflectionData().BindingLayouts[m_Set].BindingOffsets;
-			const auto& descriptor = m_Descriptors.bindings[index];
-			auto type = utils::GetRegisterTypeFromResourceType(descriptor.type);
-
-			uint32_t offset = 0;
-			switch (type)
-			{
-				case GraphicsResourceType::ShaderResourceView: offset = offsets.ShaderResource; break;
-				case GraphicsResourceType::Sampler: offset = offsets.Sampler; break;
-				case GraphicsResourceType::UnorderedAccessView: offset = offsets.UnorderedAccess; break;
-				case GraphicsResourceType::ConstantBuffer: offset = offsets.ConstantBuffer; break;
-			}
-
-			return { type, descriptor.slot - offset };
-		}
-
 		const auto& descriptor = m_Descriptors.bindings[index];
 		return { utils::GetRegisterTypeFromResourceType(descriptor.type), descriptor.slot };
 	}
 
-	uint32_t DescriptorSetManager::GetIndexFor(const ShaderInputInfo* info) const
+	uint32_t DescriptorSetManager::GetIndexFor(const BindingLayout::Info* info) const
 	{
 		return m_InputIndex.at({ info->GraphicsType, info->Slot });
 	}
 
-	uint32_t DescriptorSetManager::GetIndexFor(const ShaderInputInfo* info, uint32_t arrayIndex, bool isTextureSampler) const
+	uint32_t DescriptorSetManager::GetIndexFor(const BindingLayout::Info* info, uint32_t arrayIndex, bool isTextureSampler) const
 	{
 		const uint32_t baseIndex = GetIndexFor(info);
 		if (isTextureSampler)

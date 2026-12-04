@@ -15,7 +15,7 @@ VertexOutput main(float2 Position : Position)
 }
 
 #pragma stage : pixel
-#include "Core/Samplers.hlslh"
+#include "Core/Samplers.hlsl"
 
 Texture2D u_Input : register(t0, space1);
 

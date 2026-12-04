@@ -2,8 +2,10 @@
 #include "RendererRT.h"
 
 #include "Shark/Core/Buffer.h"
+#include "Shark/Core/Concepts.h"
 
 #include "Shark/Render/Renderer.h"
+#include "Shark/Render/BindingLayout.h"
 #include "Shark/Render/Buffers.h"
 #include "Shark/Render/ComputePass.h"
 #include "Shark/Render/ComputePipeline.h"
@@ -33,7 +35,7 @@ namespace Shark::RT {
 
 		nvrhi::ComputePipelineDesc lsDesc;
 		lsDesc.CS = ls->GetHandle(nvrhi::ShaderType::Compute);
-		lsDesc.bindingLayouts = ls->GetBindingLayouts();
+		lsDesc.bindingLayouts = ls->GetLayout()->GetHandle();
 
 		cache->Add("Pipeline-LS", device->createComputePipeline(lsDesc));
 	}
@@ -59,15 +61,15 @@ namespace Shark::RT {
 
 		nvrhi::ComputePipelineDesc etcDesc;
 		etcDesc.CS = equirectToCubeShader->GetHandle(nvrhi::ShaderType::Compute);
-		etcDesc.bindingLayouts = equirectToCubeShader->GetBindingLayouts();
+		etcDesc.bindingLayouts = equirectToCubeShader->GetLayout()->GetHandle();
 
 		nvrhi::ComputePipelineDesc filterDesc;
 		filterDesc.CS = mipFilterShader->GetHandle(nvrhi::ShaderType::Compute);
-		filterDesc.bindingLayouts = mipFilterShader->GetBindingLayouts();
+		filterDesc.bindingLayouts = mipFilterShader->GetLayout()->GetHandle();
 
 		nvrhi::ComputePipelineDesc sampleDesc;
 		sampleDesc.CS = irradianceShader->GetHandle(nvrhi::ShaderType::Compute);
-		sampleDesc.bindingLayouts = irradianceShader->GetBindingLayouts();
+		sampleDesc.bindingLayouts = irradianceShader->GetLayout()->GetHandle();
 
 		cache->Add("Pipeline-Env-ToCube", device->createComputePipeline(etcDesc));
 		cache->Add("Pipeline-Env-Filter", device->createComputePipeline(filterDesc));
@@ -83,31 +85,22 @@ namespace Shark::RT {
 
 	namespace utils {
 
-		static void BindShaderInputManager(nvrhi::GraphicsState& state, const ShaderInputManager& inputManager)
+		static void BindShaderInputManager(any_of<nvrhi::GraphicsState, nvrhi::ComputeState> auto& state, const ShaderInputManager& inputManager)
 		{
-			Ref<Shader> shader = inputManager.GetShader();
+			auto layout = inputManager.GetLayout();
 
 			for (uint32_t set = inputManager.GetStartSet(); set <= inputManager.GetEndSet(); set++)
 			{
-				if (shader->HasLayout(set))
-					state.bindings[shader->MapSet(set)] = inputManager.GetHandle(set);
-			}
-		}
+				if (!layout->ContainsSet(set))
+					continue;
 
-		static void BindShaderInputManager(nvrhi::ComputeState& state, const ShaderInputManager& inputManager)
-		{
-			Ref<Shader> shader = inputManager.GetShader();
-
-			for (uint32_t set = inputManager.GetStartSet(); set <= inputManager.GetEndSet(); set++)
-			{
-				if (shader->HasLayout(set))
-					state.bindings[shader->MapSet(set)] = inputManager.GetHandle(set);
+				state.bindings[layout->GetSetIndex(set)] = inputManager.GetHandle(set);
 			}
 		}
 
 	}
 
-	void BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, Ref<FrameBuffer> framebuffer, Ref<Shader> shader, bool expliciteClear)
+	void BeginRenderPass(Ref<RenderCommandBuffer> commandBuffer, Ref<RenderPass> renderPass, Ref<FrameBuffer> framebuffer, Ref<BindingLayout> layout, bool expliciteClear)
 	{
 		SK_PROFILE_SCOPED("Renderer - BeginRenderPass");
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[RT] BeginRenderPass '{}'", renderPass->GetSpecification().DebugName);
@@ -124,7 +117,7 @@ namespace Shark::RT {
 		graphicsState.framebuffer = framebuffer->GetHandle();
 		graphicsState.viewport.addViewportAndScissorRect(framebuffer->GetViewport());
 		graphicsState.vertexBuffers.resize(1);
-		graphicsState.bindings.resize(shader->GetBindingLayouts().size());
+		graphicsState.bindings.resize(layout->GetSetCount());
 
 		utils::BindShaderInputManager(graphicsState, renderPass->GetInputManager());
 	}
@@ -141,7 +134,7 @@ namespace Shark::RT {
 		commandBuffer->SetGraphicsPass(nullptr);
 	}
 
-	void BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass, Ref<Shader> shader)
+	void BeginComputePass(Ref<RenderCommandBuffer> commandBuffer, Ref<ComputePass> computePass, Ref<BindingLayout> layout)
 	{
 		SK_PROFILE_SCOPED("Renderer - BeginComputePass");
 		SK_CORE_TRACE_TAG(Log::Tag::Renderer, "[RT] BeginComputePass '{}'", computePass->GetSpecification().DebugName);
@@ -153,7 +146,7 @@ namespace Shark::RT {
 
 		nvrhi::ComputeState& computeState = commandBuffer->GetComputeState();
 		computeState = nvrhi::ComputeState();
-		computeState.bindings.resize(shader->GetBindingLayouts().size());
+		computeState.bindings.resize(layout->GetSetCount());
 
 		utils::BindShaderInputManager(computeState, computePass->GetInputManager());
 	}

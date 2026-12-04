@@ -7,7 +7,7 @@
 
 namespace Shark {
 
-	enum class GraphicsResourceType
+	enum class GraphicsResourceType : uint8_t
 	{
 		None = 0,
 		ConstantBuffer,
@@ -25,7 +25,7 @@ namespace Shark {
 	};
 
 
-	enum class ShaderInputType
+	enum class ShaderInputType : uint8_t
 	{
 		None = 0,
 		ConstantBuffer,
@@ -48,7 +48,7 @@ namespace Shark {
 		GraphicsBinding GetGraphicsBinding() const { return { Set, Slot, GraphicsType }; }
 	};
 
-	enum class ResourceDimension
+	enum class ResourceDimension : uint8_t
 	{
 		None = 0,
 		Image2D,
@@ -118,6 +118,7 @@ namespace Shark {
 		std::map<uint32_t, ShaderResource::SampledImage> SampledImages;
 		std::map<uint32_t, ShaderResource::Sampler> Samplers;
 
+		std::string Name;
 		std::map<std::string, ShaderInputInfo> InputInfos;
 		D3D11BindingSetOffsets BindingOffsets;
 

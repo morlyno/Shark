@@ -237,6 +237,7 @@ namespace Shark {
 				::Shark::Log::AssertInfo::Current(::Shark::Log::Level::Error, "Assertion failed", #_condition)	\
 					__VA_OPT__(.SetMessage(__VA_ARGS__))														\
 			);																									\
+			SK_DEBUG_BREAK();																					\
 		}
 #else
 	#define SK_CORE_ASSERT(...) (void)0
@@ -250,6 +251,7 @@ namespace Shark {
 				::Shark::Log::AssertInfo::Current(::Shark::Log::Level::Critical, "Verify failed", #_condition)	\
 					__VA_OPT__(.SetMessage(__VA_ARGS__))														\
 			);																									\
+			SK_DEBUG_BREAK();																					\
 		}
 #else
 	#define SK_CORE_VERFIY(...) (void)0

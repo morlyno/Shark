@@ -18,9 +18,9 @@ VertexOutput main(float3 Position : Position, float2 TexCoord : TexCoord)
 
 #pragma stage : pixel
 
-#include "JumpFloodCommon.hlslh"
-#include "Core/Texture.hlslh"
-#include "Core/Samplers.hlslh"
+#include "JumpFloodCommon.hlsl"
+#include "Core/Texture.hlsl"
+#include "Core/Samplers.hlsl"
 
 struct OutlineSettings
 {

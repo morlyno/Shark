@@ -47,7 +47,7 @@ namespace Shark {
 		m_Info.SourcePath = FileSystem::Relative(std::filesystem::canonical(sourcePath)).generic_wstring();
 		m_Info.ShaderID = Hash::GenerateFNV(m_Info.SourcePath.generic_string());
 
-		m_PlatformCompilers.push_back(Scope<D3D11::ShaderCompiler>::Create(options));
+		//m_PlatformCompilers.push_back(Scope<D3D11::ShaderCompiler>::Create(options));
 		m_PlatformCompilers.push_back(Scope<Vulkan::ShaderCompiler>::Create(options));
 	}
 
@@ -368,42 +368,6 @@ namespace Shark {
 			ReflectStage(stage);
 
 		//////////////////////////////////////////////////////////////////////////
-		//// Map Bindings
-		//////////////////////////////////////////////////////////////////////////
-
-		D3D11BindingSetOffsets bindingOffsets = {};
-
-		if (m_Result->Reflection.PushConstant && !m_Result->Reflection.BindingLayouts.empty())
-		{
-			auto& layout = m_Result->Reflection.BindingLayouts[0];
-			const uint32_t min = layout.ConstantBuffers.empty() ? 0 : std::ranges::min(layout.ConstantBuffers | std::views::values | std::views::transform(&ShaderResource::Buffer::Slot));
-
-			if (min == 0)
-			{
-				bindingOffsets.ConstantBuffer = 1;
-				layout.BindingOffsets.ConstantBuffer = 1;
-			}
-		}
-
-		for (uint32_t set = 1; set < m_Result->Reflection.BindingLayouts.size(); set++)
-		{
-			auto& layout = m_Result->Reflection.BindingLayouts[set - 1];
-			
-			const int maxCBSlot      = layout.ConstantBuffers.empty() ? -1 : std::ranges::max(layout.ConstantBuffers | std::views::values | std::views::transform(&ShaderResource::Buffer::Slot));
-			const int maxSBSlot      = layout.StorageBuffers.empty()  ? -1 : std::ranges::max(layout.StorageBuffers  | std::views::values | std::views::transform(&ShaderResource::Buffer::Slot));
-			const int maxImageSlot   = layout.Images.empty()          ? -1 : std::ranges::max(layout.Images          | std::views::values | std::views::transform(&ShaderResource::Image::Slot));
-			const int maxSImageSlot  = layout.StorageImages.empty()   ? -1 : std::ranges::max(layout.StorageImages   | std::views::values | std::views::transform(&ShaderResource::Image::Slot));
-			const int maxSamplerSlot = layout.Samplers.empty()        ? -1 : std::ranges::max(layout.Samplers        | std::views::values | std::views::transform(&ShaderResource::Sampler::Slot));
-			
-			bindingOffsets.ConstantBuffer  += maxCBSlot + 1;
-			bindingOffsets.ShaderResource  += std::max(maxSBSlot, maxImageSlot) + 1;
-			bindingOffsets.UnorderedAccess += maxSImageSlot + 1;
-			bindingOffsets.Sampler         += maxSamplerSlot + 1;
-
-			m_Result->Reflection.BindingLayouts[set].BindingOffsets = bindingOffsets;
-		}
-
-		//////////////////////////////////////////////////////////////////////////
 		//// Process Compiler Instructions
 		//////////////////////////////////////////////////////////////////////////
 
@@ -440,6 +404,8 @@ namespace Shark {
 
 						SK_CORE_ASSERT(m_Result->Reflection.BindingLayouts[3].InputInfos.size() == 6);
 					}
+
+					m_Result->Reflection.BindingLayouts[3].Name = "samplers";
 
 					break;
 				}
@@ -490,6 +456,7 @@ namespace Shark {
 
 		SK_CORE_INFO_TAG(Log::Tag::ShaderCompiler, "=== Reflection {} ===", stage);
 
+		SK_CORE_VERIFY(shaderResources.sampled_images.size() == 0);
 		SK_CORE_VERIFY(shaderResources.push_constant_buffers.size() <= 1);
 		for (const auto& pushConstant : shaderResources.push_constant_buffers)
 		{
@@ -537,6 +504,7 @@ namespace Shark {
 				SK_CORE_VERIFY(buffer.Name == name);
 				SK_CORE_VERIFY(buffer.StructSize == (uint32_t)compiler.get_declared_struct_size(type));
 				buffer.Stage |= stage;
+				layout.Stage |= stage;
 
 				LOG_REFLECTION(set, slot, "b", name, "ConstantBuffer Shared");
 				continue;
@@ -584,6 +552,7 @@ namespace Shark {
 				SK_CORE_VERIFY(buffer.Name == name);
 				SK_CORE_VERIFY(buffer.StructSize == (uint32_t)compiler.get_declared_struct_size(type));
 				buffer.Stage |= stage;
+				layout.Stage |= stage;
 
 				LOG_REFLECTION(set, slot, "t", name, "StorageBuffer Shared");
 				continue;
@@ -630,6 +599,7 @@ namespace Shark {
 				SK_CORE_VERIFY(image.Name == name);
 				SK_CORE_VERIFY(image.ArraySize == !type.array.empty() ? type.array[0] : 1);
 				image.Stage |= stage;
+				layout.Stage |= stage;
 
 				LOG_REFLECTION(set, slot, "t", name, "SeparateImage Shared");
 				continue;
@@ -689,6 +659,7 @@ namespace Shark {
 				SK_CORE_VERIFY(storageImage.Name == name);
 				SK_CORE_VERIFY(storageImage.ArraySize == !type.array.empty() ? type.array[0] : 1);
 				storageImage.Stage |= stage;
+				layout.Stage |= stage;
 
 				LOG_REFLECTION(set, slot, "u", name, "StorageImage Shared");
 				continue;
@@ -747,6 +718,7 @@ namespace Shark {
 				auto& sampler = layout.Samplers.at(slot);
 				SK_CORE_VERIFY(sampler.Name == name);
 				sampler.Stage |= stage;
+				layout.Stage |= stage;
 
 				LOG_REFLECTION(set, slot, "s", name, "Sampler Shared");
 				continue;
@@ -798,6 +770,15 @@ namespace Shark {
 							 " - Image '{}' {}\n - Sampler '{}' {}",
 							 imageInfo->Name, imageInfo->Set,
 							 samplerInfo->Name, samplerInfo->Set);
+			return;
+		}
+
+		if (imageInfo->Slot != samplerInfo->Slot)
+		{
+			SK_CORE_WARNING_TAG(Log::Tag::ShaderCompiler, "Failed to build combined image sampler because Image and Sampler are in different slots!\n"
+							 " - Image '{}' {}\n - Sampler '{}' {}",
+							 imageInfo->Name, imageInfo->Slot,
+							 samplerInfo->Name, samplerInfo->Slot);
 			return;
 		}
 

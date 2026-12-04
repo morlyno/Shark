@@ -15,6 +15,7 @@ namespace Shark {
 	class Shader;
 	class ShaderCache;
 	class ShaderLibrary;
+	class DescriptorSetLayout;
 	class RenderPass;
 	class Pipeline;
 	class ComputePass;
@@ -245,6 +246,10 @@ namespace Shark {
 		static Ref<Sampler> GetLinearClampSampler();
 		static Ref<Sampler> GetNearestClampSampler();
 		static const Samplers& GetSamplers();
+
+		static const DescriptorSetLayout* GetPrebackedLayout(uint64_t id);
+		static const DescriptorSetLayout* GetPrebackedLayout(std::string_view name);
+		static nvrhi::BindingSetHandle GetPrebackedSet(const DescriptorSetLayout& layout);
 
 		static RendererCapabilities& GetCapabilities();
 		static bool IsOnRenderThread();

@@ -1,7 +1,7 @@
 #pragma once
 #pragma combine : u_AlbedoMap, u_AlbedoSampler
 
-#include "Core/Samplers.hlslh"
+#include "Core/Samplers.hlsl"
 
 struct MaterialUniforms
 {

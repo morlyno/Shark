@@ -49,7 +49,7 @@ namespace Shark {
 		void SetRoughness(float value);
 
 	public:
-		PBRMaterial(const std::string& name, bool setDefault = true, bool bakeMaterial = true);
+		PBRMaterial(std::string name, bool setDefault = true, bool bakeMaterial = true);
 		~PBRMaterial();
 
 		virtual AssetType GetAssetType() const override { return GetStaticType(); }

@@ -20,6 +20,7 @@ namespace Shark {
 		static uint64_t CombineFNV(uint64_t seed, const Buffer values);
 
 		static uint64_t GenerateFNV(const Buffer buffer);
+		static uint64_t GenerateFNV(std::convertible_to<std::string_view> auto stringLike);
 
 		static void HashCombine(uint64_t& seed, uint64_t hash);
 
@@ -50,5 +51,15 @@ namespace Shark {
 
 		using is_transparent = int;
 	};
+
+}
+
+namespace Shark {
+
+	uint64_t Hash::GenerateFNV(std::convertible_to<std::string_view> auto stringLike)
+	{
+		const std::string_view str = stringLike;
+		return GenerateFNV(Buffer(str));
+	}
 
 }

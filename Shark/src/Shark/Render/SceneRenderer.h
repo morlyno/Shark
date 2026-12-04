@@ -207,7 +207,6 @@ namespace Shark {
 		std::unordered_map<UUID, BoneTransformData> m_MeshBoneTransforms;
 
 		Ref<RenderPass> m_GeometryPass;
-		Ref<RenderPass> m_GeometryAnimatedPass;
 		Ref<RenderPass> m_SelectedGeometryPass;
 		Ref<RenderPass> m_SelectedGeometryAnimatedPass;
 		Ref<RenderPass> m_SkyboxPass;

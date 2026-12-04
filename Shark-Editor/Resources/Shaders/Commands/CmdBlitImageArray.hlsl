@@ -1,7 +1,7 @@
 #pragma layout : renderpass
 #pragma stage : compute
 
-#include "Core/Texture.hlslh"
+#include "Core/Texture.hlsl"
 
 struct BlitParams
 {
@@ -29,7 +29,7 @@ void main(uint3 dispatchID : SV_DispatchThreadID)
     float2 scale = srcSize / dstSize;
     
     float2 t = float2(dispatchID.xy) * scale / srcSize;
-    float2 uv = lerp(u_Params.src0, u_Params.src1, t) / TextureSize(u_Input);
+    float2 uv = lerp(u_Params.src0, u_Params.src1, t) / TextureSize(u_Input).xy;
     
     float4 color = u_Input.SampleLevel(u_Sampler, float3(uv, dispatchID.z), 0);
     o_Output[dispatchID + float3(u_Params.dst0, 0)] = color;

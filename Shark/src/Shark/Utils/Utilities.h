@@ -12,7 +12,7 @@ namespace Shark {
 			struct ToAddress
 			{
 				template<typename T>
-				T* operator()(T& val)
+				static T* operator()(T& val)
 				{
 					return &val;
 				}
@@ -21,7 +21,7 @@ namespace Shark {
 			struct Invoke
 			{
 				template<typename TFunc, typename... TArgs>
-				auto operator()(TFunc&& func, TArgs&&... args)
+				static auto operator()(TFunc&& func, TArgs&&... args)
 				{
 					return std::invoke(std::forward<TFunc>(func), std::forward<TArgs>(args)...);
 				}

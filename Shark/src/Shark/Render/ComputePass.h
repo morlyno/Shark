@@ -4,7 +4,7 @@
 #include "Shark/Render/ShaderInputManager.h"
 
 namespace Shark {
-	class Shader;
+	class BindingLayout;
 
 	class ConstantBuffer;
 	class StorageBuffer;
@@ -19,7 +19,7 @@ namespace Shark {
 
 	struct ComputePassSpecification
 	{
-		Ref<Shader> ComputeShader;
+		Ref<BindingLayout> Layout;
 		std::string DebugName;
 	};
 
@@ -27,28 +27,28 @@ namespace Shark {
 	{
 	public:
 		static Ref<ComputePass> Create(const ComputePassSpecification& specification) { return Ref<ComputePass>::Create(specification); }
-		static Ref<ComputePass> Create(RefArg<Shader> computeShader, const std::string& debugName = {}) { return Ref<ComputePass>::Create(computeShader, debugName); }
+		static Ref<ComputePass> Create(RefArg<BindingLayout> layout, const std::string& debugName = {}) { return Ref<ComputePass>::Create(layout, debugName); }
 
 	public:
 		void Bake();
 		void Update();
 		bool Validate() const;
 
-		void SetInput(const std::string& name, Ref<ConstantBuffer> constantBuffer);
-		void SetInput(const std::string& name, Ref<StorageBuffer> storageBuffer);
-		void SetInput(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Image2D> image, const nvrhi::TextureSubresourceSet& subresource, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Texture2D> image, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex = 0);
-		void SetInput(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<ConstantBuffer> constantBuffer);
+		void SetInput(std::string_view name, RefArg<StorageBuffer> storageBuffer);
+		void SetInput(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Image2D> image, const nvrhi::TextureSubresourceSet& subresource, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Texture2D> image, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex = 0);
+		void SetInput(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex = 0);
 
 		const ShaderInputManager& GetInputManager() const { return m_InputManager; }
 		const ComputePassSpecification& GetSpecification() const { return m_Specification; }
-		RefArg<Shader> GetShader() const { return m_Specification.ComputeShader; }
+		RefArg<BindingLayout> GetLayout() const { return m_Specification.Layout; }
 
 	public:
 		ComputePass(const ComputePassSpecification& specification);
-		ComputePass(RefArg<Shader> computeShader, const std::string& debugName);
+		ComputePass(RefArg<BindingLayout> layout, const std::string& debugName);
 		~ComputePass();
 
 	private:

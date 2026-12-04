@@ -195,32 +195,6 @@ namespace YAML {
 	};
 
 	template<>
-	struct convert<Shark::D3D11BindingSetOffsets>
-	{
-		static Node encode(const Shark::D3D11BindingSetOffsets& offsets)
-		{
-			Node node(NodeType::Map);
-			node.force_insert("ShaderResource", offsets.ShaderResource);
-			node.force_insert("Sampler", offsets.Sampler);
-			node.force_insert("ConstantBuffer", offsets.ConstantBuffer);
-			node.force_insert("UnorderedAccess", offsets.UnorderedAccess);
-			return node;
-		}
-
-		static bool decode(const Node& node, Shark::D3D11BindingSetOffsets& outOffsets)
-		{
-			if (!node.IsMap() || node.size() != 4)
-				return false;
-
-			YAML::Read(node, "ShaderResource", outOffsets.ShaderResource);
-			YAML::Read(node, "Sampler", outOffsets.Sampler);
-			YAML::Read(node, "ConstantBuffer", outOffsets.ConstantBuffer);
-			YAML::Read(node, "UnorderedAccess", outOffsets.UnorderedAccess);
-			return true;
-		}
-	};
-
-	template<>
 	struct convert<Shark::ShaderBindingLayout>
 	{
 		static Node encode(const Shark::ShaderBindingLayout& layout)
@@ -233,9 +207,9 @@ namespace YAML {
 			node.force_insert("SampledImages", layout.SampledImages);
 			node.force_insert("Samplers", layout.Samplers);
 			
-			node.force_insert("Stage", layout.Stage);
+			node.force_insert("Name", layout.Name);
 			node.force_insert("InputInfos", layout.InputInfos);
-			node.force_insert("BindingOffsets", layout.BindingOffsets);
+			node.force_insert("Stage", layout.Stage);
 			return node;
 		}
 
@@ -251,9 +225,9 @@ namespace YAML {
 			YAML::Read(node, "SampledImages", layout.SampledImages);
 			YAML::Read(node, "Samplers", layout.Samplers);
 
-			YAML::Read(node, "Stage", layout.Stage);
+			YAML::Read(node, "Name", layout.Name);
 			YAML::Read(node, "InputInfos", layout.InputInfos);
-			YAML::Read(node, "BindingOffsets", layout.BindingOffsets);
+			YAML::Read(node, "Stage", layout.Stage);
 			return true;
 		}
 	};

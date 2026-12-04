@@ -2,7 +2,7 @@
 #include "ComputePass.h"
 
 #include "Shark/Render/Renderer.h"
-#include "Shark/Render/Shader.h"
+#include "Shark/render/BindingLayout.h"
 
 #include "Shark/Render/Image.h"
 #include "Shark/Render/Texture.h"
@@ -18,12 +18,12 @@ namespace Shark {
 	{
 		SK_PROFILE_FUNCTION();
 
-		const auto layoutMode = m_Specification.ComputeShader->GetLayoutMode();
+		const auto layoutMode = m_Specification.Layout->GetShareMode();
 		if (layoutMode == LayoutShareMode::MaterialOnly)
 			return;
 
 		ShaderInputManagerSpecification inputManagerSpec;
-		inputManagerSpec.Shader = m_Specification.ComputeShader;
+		inputManagerSpec.Layout = m_Specification.Layout;
 		inputManagerSpec.DebugName = m_Specification.DebugName;
 		if (layoutMode == LayoutShareMode::PassOnly)
 			inputManagerSpec.StartSet = 0;
@@ -31,8 +31,8 @@ namespace Shark {
 		m_InputManager.Initialize(inputManagerSpec);
 	}
 
-	ComputePass::ComputePass(RefArg<Shader> computeShader, const std::string& debugName)
-		: ComputePass({ .ComputeShader = computeShader, .DebugName = debugName })
+	ComputePass::ComputePass(RefArg<BindingLayout> layout, const std::string& debugName)
+		: ComputePass({ .Layout = layout, .DebugName = debugName })
 	{
 	}
 
@@ -75,37 +75,37 @@ namespace Shark {
 		return m_InputManager.Validate();
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<ConstantBuffer> constantBuffer)
+	void ComputePass::SetInput(std::string_view name, RefArg<ConstantBuffer> constantBuffer)
 	{
 		m_InputManager.SetInput(name, constantBuffer);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<StorageBuffer> storageBuffer)
+	void ComputePass::SetInput(std::string_view name, RefArg<StorageBuffer> storageBuffer)
 	{
 		m_InputManager.SetInput(name, storageBuffer);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<Image2D> image, uint32_t arrayIndex)
+	void ComputePass::SetInput(std::string_view name, RefArg<Image2D> image, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, image, arrayIndex);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<Image2D> image, const nvrhi::TextureSubresourceSet& subresource, uint32_t arrayIndex)
+	void ComputePass::SetInput(std::string_view name, RefArg<Image2D> image, const nvrhi::TextureSubresourceSet& subresource, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, image, { .SubresourceSet = subresource }, arrayIndex);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<Texture2D> image, uint32_t arrayIndex)
+	void ComputePass::SetInput(std::string_view name, RefArg<Texture2D> image, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, image, arrayIndex);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<TextureCube> textureCube, uint32_t arrayIndex)
+	void ComputePass::SetInput(std::string_view name, RefArg<TextureCube> textureCube, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, textureCube, arrayIndex);
 	}
 
-	void ComputePass::SetInput(const std::string& name, Ref<Sampler> sampler, uint32_t arrayIndex)
+	void ComputePass::SetInput(std::string_view name, RefArg<Sampler> sampler, uint32_t arrayIndex)
 	{
 		m_InputManager.SetInput(name, sampler, arrayIndex);
 	}

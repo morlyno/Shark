@@ -22,7 +22,7 @@ VertexOutput main(VertexInput input)
 
 #pragma stage : pixel
 
-#include "Core/Samplers.hlslh"
+#include "Core/Samplers.hlsl"
 
 struct Settings
 {
