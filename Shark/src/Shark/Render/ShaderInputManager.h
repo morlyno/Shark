@@ -8,6 +8,9 @@
 #include <nvrhi/nvrhi.h>
 
 namespace Shark {
+	class BindingLayout;
+	class BindingLayoutSubset;
+
 	class RendererResource;
 	class ConstantBuffer;
 	class StorageBuffer;
@@ -170,6 +173,7 @@ namespace Shark {
 		uint32_t m_SetCount = 0;
 		uint32_t m_InputCount = 0;
 
+		Scope<BindingLayoutSubset> m_LayoutSubset;
 		LayoutArray<Scope<DescriptorSetManager>> m_Managers;
 		LayoutArray<nvrhi::BindingSetHandle> m_Handles;
 

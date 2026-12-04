@@ -528,4 +528,81 @@ namespace Shark {
 		return m_Info.contains(name);
 	}
 
+	namespace utils {
+
+		static uint8_t BuildSetMask(uint32_t start, uint32_t end)
+		{
+			uint8_t mask = 0;
+			for (uint32_t i = start; i < end; i++)
+				mask |= BIT(i);
+			return mask;
+		}
+
+	}
+
+	BindingLayoutSubset::BindingLayoutSubset(Ref<BindingLayout> layout)
+		: m_Layout(layout)
+	{
+	}
+
+	BindingLayoutSubset::BindingLayoutSubset(Ref<BindingLayout> layout, uint8_t setMask)
+		: m_Layout(layout)
+	{
+		static_assert(BindingLayout::MaxLayouts == 8);
+		for (uint32_t i = 0; i < BindingLayout::MaxLayouts; i++)
+		{
+			if (!(setMask & BIT(i)))
+				continue;
+
+			AddSet(i);
+		}
+	}
+
+	BindingLayoutSubset::BindingLayoutSubset(Ref<BindingLayout> layout, uint32_t startSet, uint32_t endSet)
+		: BindingLayoutSubset(layout, utils::BuildSetMask(startSet, endSet))
+	{
+	}
+
+	bool BindingLayoutSubset::ContainsSet(uint32_t set) const
+	{
+		return m_Sets.contains(set);
+	}
+
+	bool BindingLayoutSubset::AddSet(uint32_t setIndex)
+	{
+		if (!m_Layout->ContainsSet(setIndex))
+			return false;
+
+		auto& set = m_Layout->GetSet(setIndex);
+		m_Sets.emplace(setIndex, &set);
+		m_SetMask |= BIT(setIndex);
+
+		for (const auto& [name, info] : set.GetInfos())
+		{
+			m_Info.emplace(name, &info);
+		}
+
+		return true;
+	}
+
+	const BindingLayoutSubset::Set& BindingLayoutSubset::GetSet(uint32_t set) const
+	{
+		SK_CORE_ASSERT(m_Sets.contains(set) == true);
+		return *m_Sets.at(set);
+	}
+
+	auto BindingLayoutSubset::FindInfo(std::string_view name) const -> const Info*
+	{
+		const auto info = m_Info.find(name);
+		if (info == m_Info.end())
+			return nullptr;
+
+		return info->second;
+	}
+
+	auto BindingLayoutSubset::GetInfos() const -> const InfoRefMap&
+	{
+		return m_Info;
+	}
+
 }

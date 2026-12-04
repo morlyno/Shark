@@ -198,6 +198,8 @@ namespace Shark {
 		m_EnableValidation = deviceManager->GetSpecification().EnableNvrhiValidationLayer;
 
 		auto layout = m_Specification.Layout;
+		m_LayoutSubset = Scope<BindingLayoutSubset>::Create(layout);
+
 		if (layout->GetSetCount() == 0)
 		{
 			m_Specification.StartSet = 1;
@@ -205,15 +207,15 @@ namespace Shark {
 			return;
 		}
 
-		m_Specification.EndSet   = std::min(m_Specification.EndSet,   layout->GetEndSet());
 		m_Specification.StartSet = std::max(m_Specification.StartSet, layout->GetStartSet());
+		m_Specification.EndSet   = std::min(m_Specification.EndSet,   layout->GetEndSet());
 
 		for (uint32_t set = m_Specification.StartSet; set <= m_Specification.EndSet; set++)
 		{
-			if (!m_Specification.Layout->ContainsSet(set))
+			if (!layout->ContainsSet(set))
 				continue;
 
-			auto& setLayout = m_Specification.Layout->GetSet(set);
+			auto& setLayout = layout->GetSet(set);
 			if (setLayout.HasFlag(DescriptorSetFlag::PreBacked))
 			{
 				m_Handles[set] = Renderer::GetPrebackedSet(setLayout);
@@ -221,7 +223,8 @@ namespace Shark {
 			}
 
 			m_SetCount += 1;
-			m_Managers[set] = Scope<DescriptorSetManager>::Create(m_Specification.Layout, set, m_Specification.DebugName);
+			m_Managers[set] = Scope<DescriptorSetManager>::Create(layout, set, m_Specification.DebugName);
+			m_LayoutSubset->AddSet(set);
 
 			for (const auto& inputInfo : setLayout.GetInfos() | std::views::values)
 			{
@@ -371,11 +374,8 @@ namespace Shark {
 
 		std::map<uint32_t, fmt::memory_buffer> setErrors;
 
-		for (const auto& [name, inputInfo] : m_Specification.Layout->GetInfos())
+		for (const auto& [name, inputInfo] : m_LayoutSubset->GetInfos())
 		{
-			if (inputInfo->Set < m_Specification.StartSet || inputInfo->Set > m_Specification.EndSet || m_Specification.Layout->GetSet(inputInfo->Set).HasFlag(DescriptorSetFlag::PreBacked))
-				continue;
-
 			auto stream = fmt::appender(setErrors[inputInfo->Set]);
 
 			const auto& input = m_Inputs.at(utils::GetGraphicsBinding(*inputInfo));
@@ -521,7 +521,7 @@ namespace Shark {
 
 	void ShaderInputManager::SetInput(std::string_view name, Ref<RendererResource> resource, RenderInputType type, const InputViewArgs& viewArgs, uint32_t arrayIndex)
 	{
-		const auto* info = m_Specification.Layout->FindInfo(name);
+		const auto* info = m_LayoutSubset->FindInfo(name);
 		if (!info)
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[ShaderInputManager '{}'] Input '{}' not found", m_Specification.DebugName, name);

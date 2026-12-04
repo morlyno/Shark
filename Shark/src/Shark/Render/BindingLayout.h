@@ -34,14 +34,13 @@ namespace Shark {
 
 	class BindingLayout : public RefCount
 	{
-	private:
-		static constexpr uint32_t MaxLayouts = nvrhi::c_MaxBindingLayouts;
-
 	public:
 		using Set = DescriptorSetLayout;
 		using Info = DescriptorInfo;
-
 		using InfoRefMap = std::unordered_map<std::string_view, const Info*>;
+
+		static constexpr uint32_t MaxLayouts = nvrhi::c_MaxBindingLayouts;
+
 	public:
 		BindingLayout(const ShaderReflection& reflection, LayoutShareMode shareMode, std::string name = {});
 
@@ -128,6 +127,36 @@ namespace Shark {
 
 		nvrhi::BindingLayoutHandle m_Handle;
 		InfoMap m_Info;
+	};
+
+	class BindingLayoutSubset
+	{
+	public:
+		using Set        = DescriptorSetLayout;
+		using Info       = DescriptorInfo;
+		using SetRefMap  = std::unordered_map<uint32_t, const Set*>;
+		using InfoRefMap = std::unordered_map<std::string_view, const Info*>;
+
+	public:
+		BindingLayoutSubset(Ref<BindingLayout> layout);
+		BindingLayoutSubset(Ref<BindingLayout> layout, uint8_t setMask);
+		BindingLayoutSubset(Ref<BindingLayout> layout, uint32_t startSet, uint32_t endSet);
+
+		bool ContainsSet(uint32_t set) const;
+
+		bool AddSet(uint32_t set);
+		Set& GetSet(uint32_t set);
+		const Set& GetSet(uint32_t set) const;
+
+		auto FindInfo(std::string_view name) const -> const Info*;
+		auto GetInfos() const -> const InfoRefMap&;
+
+	private:
+		Ref<BindingLayout> m_Layout;
+
+		SetRefMap m_Sets;
+		InfoRefMap m_Info;
+		uint8_t m_SetMask = 0;
 	};
 
 }
