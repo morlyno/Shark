@@ -2,10 +2,12 @@
 #include "EditorResources.h"
 
 #include "Shark/Core/Timer.h"
-#include "Shark/Asset/AssetSerializer.h"
-#include "Shark/Serialization/TextureSerializer.h"
+
+#include "Shark/Render/Renderer.h"
+#include "Shark/Render/RenderCommandBuffer.h"
+
 #include "Shark/Serialization/Import/TextureImporter.h"
-#include "Shark/File/FileSystem.h"
+
 #include "Shark/Debug/Profiler.h"
 
 namespace Shark {
@@ -82,38 +84,56 @@ namespace Shark {
 	std::filesystem::path g_SearchIconPath = "Resources/Icons/Misc/Search.png";
 	std::filesystem::path g_AlphaBackgroundPath = "Resources/Textures/AlphaBackground.png";
 
+	namespace utils {
+
+		static Ref<Texture2D> LoadTexture(RefArg<RenderCommandBuffer> commandBuffer, const std::filesystem::path& filepath)
+		{
+			TextureSpecification specification;
+			specification.HasMips = false;
+			specification.DebugName = filepath.filename().string();
+
+			auto data = TextureImporter::ToBufferFromFile(filepath, specification.Format, specification.Width, specification.Height);
+
+			auto texture = Texture2D::Create(specification);
+			Renderer::RT_WriteImage(commandBuffer, texture->GetImage(), ImageSlice::Zero(), data);
+
+			return texture;
+		}
+
+	}
+
 	void EditorResources::Init()
 	{
 		SK_PROFILE_FUNCTION();
 		SK_CORE_INFO_TAG(Log::Tag::Editor, "Loading Icons...");
 		ScopedTimer timer("Loading Icons");
+		
+		auto uploader = RenderCommandBuffer::Create(nvrhi::CommandQueue::Graphics, "LoadIcons");
+		uploader->RT_Begin();
 
-		TextureSpecification specification;
-		specification.HasMips = false;
+		FileIcon        = utils::LoadTexture(uploader, g_GenericFileIconPath);
+		FolderIcon      = utils::LoadTexture(uploader, g_FolderIconPath);
+		PNGIcon         = utils::LoadTexture(uploader, g_PNGIconPath);
+		JPGIcon         = utils::LoadTexture(uploader, g_JPGIconPath);
+		SceneIcon       = utils::LoadTexture(uploader, g_SceneIconPath);
+		ScriptIcon      = utils::LoadTexture(uploader, g_ScriptIconPath);
+		TextureIcon     = utils::LoadTexture(uploader, g_TextureIconPath);
 
-		FileIcon        = Texture2D::Create(specification, g_GenericFileIconPath);
-		FolderIcon      = Texture2D::Create(specification, g_FolderIconPath);
-		PNGIcon         = Texture2D::Create(specification, g_PNGIconPath);
-		JPGIcon         = Texture2D::Create(specification, g_JPGIconPath);
-		SceneIcon       = Texture2D::Create(specification, g_SceneIconPath);
-		ScriptIcon      = Texture2D::Create(specification, g_ScriptIconPath);
-		TextureIcon     = Texture2D::Create(specification, g_TextureIconPath);
+		PlayIcon        = utils::LoadTexture(uploader, g_PlayIconPath);
+		StopIcon        = utils::LoadTexture(uploader, g_StopIconPath);
+		PauseIcon       = utils::LoadTexture(uploader, g_PauseIconPath);
+		SimulateIcon    = utils::LoadTexture(uploader, g_SimulateIconPath);
+		StepIcon        = utils::LoadTexture(uploader, g_StepIconPath);
 
-		PlayIcon        = Texture2D::Create(specification, g_PlayIconPath);
-		StopIcon        = Texture2D::Create(specification, g_StopIconPath);
-		PauseIcon       = Texture2D::Create(specification, g_PauseIconPath);
-		SimulateIcon    = Texture2D::Create(specification, g_SimulateIconPath);
-		StepIcon        = Texture2D::Create(specification, g_StepIconPath);
+		ClearIcon       = utils::LoadTexture(uploader, g_ClearIconPath);
+		ReloadIcon      = utils::LoadTexture(uploader, g_ReloadIconPath);
+		AngleLeftIcon   = utils::LoadTexture(uploader, g_AngleLeftIconPath);
+		AngleRightIcon  = utils::LoadTexture(uploader, g_AngleRightIconPath);
+		SettingsIcon    = utils::LoadTexture(uploader, g_SettingsIconPath);
+		SearchIcon      = utils::LoadTexture(uploader, g_SearchIconPath);
 
-		ClearIcon       = Texture2D::Create(specification, g_ClearIconPath);
-		ReloadIcon      = Texture2D::Create(specification, g_ReloadIconPath);
-		AngleLeftIcon   = Texture2D::Create(specification, g_AngleLeftIconPath);
-		AngleRightIcon  = Texture2D::Create(specification, g_AngleRightIconPath);
-		SettingsIcon    = Texture2D::Create(specification, g_SettingsIconPath);
-		SearchIcon      = Texture2D::Create(specification, g_SearchIconPath);
-
-		AlphaBackground = Texture2D::Create(specification, g_AlphaBackgroundPath);
-
+		AlphaBackground = utils::LoadTexture(uploader, g_AlphaBackgroundPath);
+		
 		{
 			UniqueBuffer textureData;
 			TextureSpecification specification;
@@ -121,19 +141,23 @@ namespace Shark {
 
 			specification.DebugName = "Window close icon";
 			textureData = TextureImporter::ToBufferFromMemory(g_WindowCloseIcon, specification.Format, specification.Width, specification.Height);
-			WindowCloseIcon = Texture2D::Create(specification, textureData.AsBuffer());
+			WindowCloseIcon = Texture2D::Create(specification);
+			Renderer::RT_WriteImage(uploader, WindowCloseIcon->GetImage(), ImageSlice::Zero(), textureData);
 
 			specification.DebugName = "Window minimize icon";
 			textureData = TextureImporter::ToBufferFromMemory(g_WindowMinimizeIcon, specification.Format, specification.Width, specification.Height);
-			WindowMinimizeIcon = Texture2D::Create(specification, textureData.AsBuffer());
+			WindowMinimizeIcon = Texture2D::Create(specification);
+			Renderer::RT_WriteImage(uploader, WindowMinimizeIcon->GetImage(), ImageSlice::Zero(), textureData);
 
 			specification.DebugName = "Window maximize icon";
 			textureData = TextureImporter::ToBufferFromMemory(g_WindowMaximizeIcon, specification.Format, specification.Width, specification.Height);
-			WindowMaximizeIcon = Texture2D::Create(specification, textureData.AsBuffer());
+			WindowMaximizeIcon = Texture2D::Create(specification);
+			Renderer::RT_WriteImage(uploader, WindowMaximizeIcon->GetImage(), ImageSlice::Zero(), textureData);
 
 			specification.DebugName = "Window restore icon";
 			textureData = TextureImporter::ToBufferFromMemory(g_WindowRestoreIcon, specification.Format, specification.Width, specification.Height);
-			WindowRestoreIcon = Texture2D::Create(specification, textureData.AsBuffer());
+			WindowRestoreIcon = Texture2D::Create(specification);
+			Renderer::RT_WriteImage(uploader, WindowRestoreIcon->GetImage(), ImageSlice::Zero(), textureData);
 		}
 
 		Logo = Texture2D::Create(
@@ -142,9 +166,13 @@ namespace Shark {
 				.Format = ImageFormat::RGBA,
 				.HasMips = false,
 				.DebugName = "Logo Placeholder"
-			},
-			0xF01414FF | AsBuffer
+			}
 		);
+
+		Renderer::RT_WriteImage(uploader, Logo->GetImage(), ImageSlice::Zero(), 0xF01414FF);
+
+		uploader->RT_End();
+		uploader->RT_Execute();
 	}
 
 	void EditorResources::Shutdown()
@@ -182,36 +210,42 @@ namespace Shark {
 		Logo = nullptr;
 	}
 
-	static void ReloadIconFromDisc(Ref<Texture2D> icon, const std::filesystem::path& filepath)
+	static void ReloadIconFromDisc(RefArg<RenderCommandBuffer> uploader, Ref<Texture2D> icon, const std::filesystem::path& filepath)
 	{
 		TextureSpecification& specification = icon->GetSpecification();
 		auto imageData = TextureImporter::ToBufferFromFile(filepath, specification.Format, specification.Width, specification.Height);
 
 		icon->Invalidate();
-		icon->Upload(std::move(imageData));
+		Renderer::WriteImage(uploader, icon->GetImage(), ImageSlice::Zero(), std::move(imageData));
 	}
 
 	void EditorResources::ReloadIcons()
 	{
-		ReloadIconFromDisc(FileIcon, g_GenericFileIconPath);
-		ReloadIconFromDisc(FolderIcon, g_FolderIconPath);
-		ReloadIconFromDisc(PNGIcon, g_PNGIconPath);
-		ReloadIconFromDisc(JPGIcon, g_JPGIconPath);
-		ReloadIconFromDisc(SceneIcon, g_SceneIconPath);
-		ReloadIconFromDisc(ScriptIcon, g_ScriptIconPath);
-		ReloadIconFromDisc(TextureIcon, g_TextureIconPath);
-		ReloadIconFromDisc(PlayIcon, g_PlayIconPath);
-		ReloadIconFromDisc(StopIcon, g_StopIconPath);
-		ReloadIconFromDisc(PauseIcon, g_PauseIconPath);
-		ReloadIconFromDisc(SimulateIcon, g_SimulateIconPath);
-		ReloadIconFromDisc(StepIcon, g_StepIconPath);
-		ReloadIconFromDisc(ClearIcon, g_ClearIconPath);
-		ReloadIconFromDisc(ReloadIcon, g_ReloadIconPath);
-		ReloadIconFromDisc(AngleLeftIcon, g_AngleLeftIconPath);
-		ReloadIconFromDisc(AngleRightIcon, g_AngleRightIconPath);
-		ReloadIconFromDisc(SettingsIcon, g_SettingsIconPath);
-		ReloadIconFromDisc(SearchIcon, g_SearchIconPath);
-		ReloadIconFromDisc(AlphaBackground, g_AlphaBackgroundPath);
+		auto uploader = RenderCommandBuffer::Create(nvrhi::CommandQueue::Graphics, "ReloadIcons");
+		uploader->Begin();
+
+		ReloadIconFromDisc(uploader, FileIcon, g_GenericFileIconPath);
+		ReloadIconFromDisc(uploader, FolderIcon, g_FolderIconPath);
+		ReloadIconFromDisc(uploader, PNGIcon, g_PNGIconPath);
+		ReloadIconFromDisc(uploader, JPGIcon, g_JPGIconPath);
+		ReloadIconFromDisc(uploader, SceneIcon, g_SceneIconPath);
+		ReloadIconFromDisc(uploader, ScriptIcon, g_ScriptIconPath);
+		ReloadIconFromDisc(uploader, TextureIcon, g_TextureIconPath);
+		ReloadIconFromDisc(uploader, PlayIcon, g_PlayIconPath);
+		ReloadIconFromDisc(uploader, StopIcon, g_StopIconPath);
+		ReloadIconFromDisc(uploader, PauseIcon, g_PauseIconPath);
+		ReloadIconFromDisc(uploader, SimulateIcon, g_SimulateIconPath);
+		ReloadIconFromDisc(uploader, StepIcon, g_StepIconPath);
+		ReloadIconFromDisc(uploader, ClearIcon, g_ClearIconPath);
+		ReloadIconFromDisc(uploader, ReloadIcon, g_ReloadIconPath);
+		ReloadIconFromDisc(uploader, AngleLeftIcon, g_AngleLeftIconPath);
+		ReloadIconFromDisc(uploader, AngleRightIcon, g_AngleRightIconPath);
+		ReloadIconFromDisc(uploader, SettingsIcon, g_SettingsIconPath);
+		ReloadIconFromDisc(uploader, SearchIcon, g_SearchIconPath);
+		ReloadIconFromDisc(uploader, AlphaBackground, g_AlphaBackgroundPath);
+
+		uploader->End();
+		uploader->Execute();
 	}
 
 }

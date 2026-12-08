@@ -29,6 +29,8 @@
 #include "Shark/Render/Texture.h"
 #include "Shark/Render/TextureCommon.h"
 
+#include "Shark/Serialization/Import/TextureImporter.h"
+
 #include "Shark/Debug/Profiler.h"
 
 #define SK_SIMULTE_MULTITHREADED 0
@@ -207,8 +209,8 @@ namespace Shark {
 
 			checkCompatibility(pbrLayout, pbr);
 			checkCompatibility(pbrLayout, pbrAnim);
-			//checkCompatibility(SelectedLayout, selected);
-			//checkCompatibility(SelectedLayout, selectedAnim);
+			checkCompatibility(SelectedLayout, selected);
+			checkCompatibility(SelectedLayout, selectedAnim);
 
 			if (anyFailed)
 			{
@@ -220,22 +222,28 @@ namespace Shark {
 		SK_CORE_INFO_TAG(Log::Tag::Renderer, "Finished loading shaders in {}", loadShadersTimer.Elapsed());
 
 		RT::SetupCache(GetGraphicsDevice(), &s_Data->m_ResourceCache);
+		
+		auto uploader = RenderCommandBuffer::Create(nvrhi::CommandQueue::Graphics, "Renderer-Uploader");
+		uploader->RT_Begin();
 
 		{
-			float vertices[4 * 5] = {
+			float vertices[] = {
 				-1.0f,  1.0f, 0.0f, 0.0f, 0.0f,
 				 1.0f,  1.0f, 0.0f, 1.0f, 0.0f,
 				 1.0f, -1.0f, 0.0f, 1.0f, 1.0f,
 				-1.0f, -1.0f, 0.0f, 0.0f, 1.0f
 			};
 
-			uint32_t indices[3 * 2] = {
+			uint32_t indices[] = {
 				0, 1, 2,
 				2, 3, 0
 			};
 
-			s_Data->m_QuadVertexBuffer = VertexBuffer::Create(vertices);
-			s_Data->m_QuadIndexBuffer = IndexBuffer::Create(indices);
+			s_Data->m_QuadVertexBuffer = VertexBuffer::Create(std::size(vertices) * sizeof(float));
+			s_Data->m_QuadIndexBuffer = IndexBuffer::Create(std::size(indices));
+
+			Renderer::RT_WriteBuffer(uploader, s_Data->m_QuadVertexBuffer, vertices);
+			Renderer::RT_WriteBuffer(uploader, s_Data->m_QuadIndexBuffer, indices);
 		}
 
 		{
@@ -259,11 +267,12 @@ namespace Shark {
 				0, 1, 4, 1, 5, 4
 			};
 
-			s_Data->m_CubeVertexBuffer = VertexBuffer::Create(vertices);
-			s_Data->m_CubeIndexBuffer = IndexBuffer::Create(indices);
-		}
+			s_Data->m_CubeVertexBuffer = VertexBuffer::Create(std::size(vertices) * sizeof(glm::vec3));
+			s_Data->m_CubeIndexBuffer = IndexBuffer::Create(std::size(indices));
 
-		s_Data->m_BRDFLUTTexture = CreateBRDFLUT();
+			Renderer::RT_WriteBuffer(uploader, s_Data->m_CubeVertexBuffer, vertices);
+			Renderer::RT_WriteBuffer(uploader, s_Data->m_CubeIndexBuffer, indices);
+		}
 
 		{
 			TextureSpecification spec;
@@ -272,20 +281,28 @@ namespace Shark {
 			spec.Height = 1;
 			spec.HasMips = false;
 
-			spec.DebugName = "White Texture";
-			s_Data->m_WhiteTexture = Texture2D::Create(spec, 0xFFFFFFFF | AsBuffer);
-
-			spec.DebugName = "Black Texture";
-			s_Data->m_BlackTexture = Texture2D::Create(spec, 0x00000000 | AsBuffer);
+			s_Data->m_WhiteTexture = Texture2D::Create(spec.WithDebugName("White Texture"));
+			s_Data->m_BlackTexture = Texture2D::Create(spec.WithDebugName("Black Texture"));
 
 			spec.Format = ImageFormat::RGBA32F;
 			spec.DebugName = "Black Texture Cube";
-			spec.Format = ImageFormat::RGBA32F;
-			glm::vec4 imageData[6]{};
 
-			s_Data->m_BlackTextureCube = TextureCube::Create(spec, imageData);
+			s_Data->m_BlackTextureCube = TextureCube::Create(spec);
 			s_Data->m_EmptyEnvironment = Ref<Environment>::Create(s_Data->m_BlackTextureCube, s_Data->m_BlackTextureCube);
+
+			Renderer::RT_WriteImage(uploader, s_Data->m_WhiteTexture->GetImage(), ImageSlice::Zero(), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTexture->GetImage(), ImageSlice::Zero(), 0x00000000);
+
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 0), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 1), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 2), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 3), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 4), 0xFFFFFFFF);
+			Renderer::RT_WriteImage(uploader, s_Data->m_BlackTextureCube->GetImage(), ImageSlice(0, 5), 0xFFFFFFFF);
 		}
+
+		uploader->RT_End();
+		uploader->RT_Execute();
 
 		ImageSpecification nullUAVSpec;
 		nullUAVSpec.Width = 1;
@@ -302,6 +319,8 @@ namespace Shark {
 			nullUAVSpec.Layers = 2;
 			s_Data->m_NullArrayUAVs[i] = Image2D::Create(nullUAVSpec);
 		}
+
+		s_Data->m_BRDFLUTTexture = CreateBRDFLUT();
 
 	}
 
@@ -500,16 +519,22 @@ namespace Shark {
 		RenderGeometry(commandBuffer, pipeline, material, s_Data->m_CubeVertexBuffer, s_Data->m_CubeIndexBuffer, s_Data->m_CubeIndexBuffer->GetCount());
 	}
 
-	void Renderer::WriteBuffer(Ref<RenderCommandBuffer> commandBuffer, Ref<GpuBuffer> buffer, BufferHandle bufferData)
+	void Renderer::WriteBuffer(RefArg<RenderCommandBuffer> commandBuffer, RefArg<GpuBuffer> buffer, BufferHandle bufferData)
 	{
+		if (bufferData.IsEmpty())
+			return;
+
 		Submit([commandBuffer, buffer, temp = bufferData.Store()]() mutable
 		{
 			RT::WriteBuffer(commandBuffer, buffer, temp);
 		});
 	}
 
-	void Renderer::WriteImage(Ref<RenderCommandBuffer> commandBuffer, Ref<Image2D> image, const ImageSlice& slice, BufferHandle imageData)
+	void Renderer::WriteImage(RefArg<RenderCommandBuffer> commandBuffer, RefArg<Image2D> image, const ImageSlice& slice, BufferHandle imageData)
 	{
+		if (imageData.IsEmpty())
+			return;
+
 		Submit([commandBuffer, image, slice, temp = imageData.Store()]() mutable
 		{
 			RT::WriteImage(commandBuffer, image, slice, temp);
@@ -787,8 +812,12 @@ namespace Shark {
 		const uint32_t cubemapSize = Renderer::GetConfig().EnvironmentMapResolution;
 		const uint32_t irradianceMapSize = 32;
 
-		Ref<Texture2D> equirectangular = Texture2D::Create({ .HasMips = false }, filepath);
-		SK_CORE_VERIFY(equirectangular->GetSpecification().Format == ImageFormat::RGBA32F, "Environment Texture is not HDR!");
+		TextureSpecification equirectangularSpecification;
+		auto data = TextureImporter::ToBufferFromFile(filepath, equirectangularSpecification.Format, equirectangularSpecification.Width, equirectangularSpecification.Height);
+		SK_CORE_VERIFY(equirectangularSpecification.Format == ImageFormat::RGBA32F, "Environment Texture is not HDR!");
+
+		auto equirectangular = Texture2D::Create(equirectangularSpecification);
+		WriteImage(commandBuffer, equirectangular->GetImage(), ImageSlice::Zero(), std::move(data));
 
 		const uint32_t mipCount = ImageUtils::CalcMipLevels(cubemapSize, cubemapSize);
 
@@ -949,11 +978,17 @@ namespace Shark {
 
 	void Renderer::RT_WriteBuffer(Ref<RenderCommandBuffer> commandBuffer, Ref<GpuBuffer> buffer, const Buffer bufferData)
 	{
+		if (bufferData.Size == 0)
+			return;
+
 		RT::WriteBuffer(commandBuffer, buffer, bufferData);
 	}
 
 	void Renderer::RT_WriteImage(Ref<RenderCommandBuffer> commandBuffer, RefArg<Image2D> image, const ImageSlice& slice, const Buffer imageData)
 	{
+		if (imageData.Size == 0)
+			return;
+
 		RT::WriteImage(commandBuffer, image, slice, imageData);
 	}
 

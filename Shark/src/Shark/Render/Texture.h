@@ -32,21 +32,20 @@ namespace Shark {
 		AddressMode Address = AddressMode::Repeat;
 
 		std::string DebugName;
+
+		TextureSpecification& SetDebugName(std::string name) { DebugName = std::move(name); return *this; }
+		TextureSpecification WithDebugName(std::string name) const { return TextureSpecification{ *this }.SetDebugName(name); }
 	};
 
 	class Texture2D : public ViewableResource
 	{
 	public:
 		static Ref<Texture2D> Create() { return Ref<Texture2D>::Create(); }
-		static Ref<Texture2D> Create(const TextureSpecification& specification, const Buffer imageData = {}) { return Ref<Texture2D>::Create(specification, std::move(imageData)); }
-		static Ref<Texture2D> Create(const TextureSpecification& specification, const std::filesystem::path& filepath) { return Ref<Texture2D>::Create(specification, filepath); }
+		static Ref<Texture2D> Create(const TextureSpecification& specification) { return Ref<Texture2D>::Create(specification); }
 
 	public:
 		void Invalidate();
 		void RT_Invalidate();
-
-		void Upload(BufferHandle imageData);
-		void RT_Upload(const Buffer imageData);
 
 		RefArg<Image2D> GetImage() const { return m_Image; }
 		nvrhi::TextureHandle GetHandle() const { return m_ViewInfo.Handle; }
@@ -75,8 +74,7 @@ namespace Shark {
 
 	public:
 		Texture2D();
-		Texture2D(const TextureSpecification& specification, const Buffer imageData = {});
-		Texture2D(const TextureSpecification& specification, const std::filesystem::path& filepath);
+		Texture2D(const TextureSpecification& specification);
 		~Texture2D();
 
 	private:
@@ -109,7 +107,7 @@ namespace Shark {
 	class TextureCube : public ViewableResource
 	{
 	public:
-		static Ref<TextureCube> Create(const TextureSpecification& specification, const Buffer imageData = {}) { return Ref<TextureCube>::Create(specification, imageData); }
+		static Ref<TextureCube> Create(const TextureSpecification& specification) { return Ref<TextureCube>::Create(specification); }
 
 	public:
 		uint32_t GetWidth() const { return m_Specification.Width; }
@@ -125,7 +123,7 @@ namespace Shark {
 		virtual bool HasSampler() const override { return true; }
 
 	public:
-		TextureCube(const TextureSpecification& specification, const Buffer imageData);
+		TextureCube(const TextureSpecification& specification);
 		~TextureCube();
 
 	private:

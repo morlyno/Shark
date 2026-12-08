@@ -1,4 +1,9 @@
+#include "skpch.h"
 #include "IconSelector.h"
+
+#include "Shark/Render/DeviceManager.h"
+#include "Shark/Render/Renderer.h"
+#include "Shark/Render/Image.h"
 
 #include "Shark/File/FileSystem.h"
 #include "Shark/Serialization/Import/TextureImporter.h"
@@ -44,7 +49,15 @@ namespace Shark {
 						TextureSpecification& specification = texture->GetSpecification();
 						auto buffer = TextureImporter::ToBufferFromFile(path, specification.Format, specification.Width, specification.Height);
 						texture->Invalidate();
-						texture->Upload(std::move(buffer));
+
+						Renderer::Submit([texture, temp = std::move(buffer)]()
+						{
+							Renderer::GetDeviceManager()->ExecuteCommand(nvrhi::CommandQueue::Graphics, [&](nvrhi::ICommandList* commandList)
+							{
+								commandList->writeTexture(texture->GetHandle(), 0, 0, temp.As<const void>(), texture->GetWidth() * ImageUtils::GetFormatBPP(texture->GetSpecification().Format));
+							});
+						});
+
 						return true;
 					}
 					return false;

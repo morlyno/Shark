@@ -119,7 +119,7 @@ namespace Shark {
 
 		struct CBSkybox
 		{
-			glm::mat4 SkyboxProjection;
+			glm::mat4 Projection;
 		};
 
 		struct CBSkyboxSettings
@@ -140,9 +140,9 @@ namespace Shark {
 		struct MeshPushConstant
 		{
 			glm::mat4 Transform;
-			uint32_t ID;
 			uint32_t BoneBase;
 			uint32_t BoneStride;
+			uint32_t ID;
 			float P0;
 		};
 
@@ -208,7 +208,6 @@ namespace Shark {
 
 		Ref<RenderPass> m_GeometryPass;
 		Ref<RenderPass> m_SelectedGeometryPass;
-		Ref<RenderPass> m_SelectedGeometryAnimatedPass;
 		Ref<RenderPass> m_SkyboxPass;
 		Ref<RenderPass> m_CompositePass;
 

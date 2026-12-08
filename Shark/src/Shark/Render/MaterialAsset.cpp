@@ -68,7 +68,7 @@ namespace Shark {
 		m_Material->MT_Bake();
 	}
 
-	void PBRMaterial::Update(bool async)
+	void PBRMaterial::Update(RefArg<RenderCommandBuffer> uploader, bool async)
 	{
 		if (!async)
 		{
@@ -93,7 +93,7 @@ namespace Shark {
 		if (m_Uniforms != m_ActiveState)
 		{
 			m_ActiveState = m_Uniforms;
-			m_Material->Set(s_MaterialUniformsName, m_ActiveState);
+			m_Material->Write(uploader, s_MaterialUniformsName, m_ActiveState);
 		}
 
 		SK_CORE_ASSERT(m_Material->Validate());

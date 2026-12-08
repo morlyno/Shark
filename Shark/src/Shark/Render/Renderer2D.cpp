@@ -267,7 +267,6 @@ namespace Shark {
 		m_Active = true;
 
 		m_ViewProj = viewProj;
-		m_CBCamera->Upload(m_ViewProj);
 
 		m_QuadBatches.clear();
 		m_QuadIndexCount = 0;
@@ -289,6 +288,11 @@ namespace Shark {
 		SK_CORE_VERIFY(m_Active);
 
 		m_CommandBuffer->Begin();
+
+		Renderer::Submit([commandBuffer = m_CommandBuffer, camera = m_CBCamera, viewProjection = m_ViewProj]()
+		{
+			Renderer::RT_WriteBuffer(commandBuffer, camera, viewProjection);
+		});
 
 		GeometryPass();
 

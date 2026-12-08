@@ -3,6 +3,7 @@
 
 #include "Shark/Asset/AssetManager.h"
 
+#include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
 #include "Shark/Render/Image.h"
 #include "Shark/Render/Texture.h"
@@ -12,7 +13,6 @@
 #include "Shark/Serialization/Import/TextureImporter.h"
 #include "Shark/Serialization/SerializerUtilities.h"
 
-#include "Shark/Utils/Utilities.h"
 #include "Shark/Debug/Profiler.h"
 
 #define SK_SERIALIZATION_ERROR(...) SK_CORE_ERROR_TAG(Log::Tag::Serialization, __VA_ARGS__); SK_DEBUG_BREAK();
@@ -105,7 +105,12 @@ namespace Shark {
 					utils::LoadImageData(filesystemPath, specification, imageData);
 
 					texture->RT_Invalidate();
-					texture->RT_Upload(imageData);
+
+					Renderer::GetDeviceManager()->ExecuteCommand(nvrhi::CommandQueue::Graphics, [texture, &imageData](nvrhi::ICommandList* commandList)
+					{
+						commandList->writeTexture(texture->GetHandle(), 0, 0, imageData.Data, texture->GetWidth() * ImageUtils::GetFormatBPP(texture->GetSpecification().Format));
+					});
+
 					return true;
 				});
 			}
@@ -118,8 +123,13 @@ namespace Shark {
 			specification.DebugName = FileSystem::GetStemString(metadata.FilePath);
 
 			utils::LoadImageData(filesystemPath, specification, imageData);
-			texture = Texture2D::Create(specification, imageData);
+			texture = Texture2D::Create(specification);
 			texture->SetFilepath(filesystemPath);
+
+			Renderer::GetDeviceManager()->ExecuteCommand(nvrhi::CommandQueue::Graphics, [texture, &imageData](nvrhi::ICommandList* commandList)
+			{
+				commandList->writeTexture(texture->GetHandle(), 0, 0, imageData.Data, texture->GetWidth() * ImageUtils::GetFormatBPP(texture->GetSpecification().Format));
+			});
 		}
 
 		if (texture->GetSpecification().HasMips)

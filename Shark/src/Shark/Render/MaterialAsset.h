@@ -4,6 +4,7 @@
 #include "Shark/Asset/Asset.h"
 
 namespace Shark {
+	class RenderCommandBuffer;
 	class Material;
 }
 
@@ -18,7 +19,7 @@ namespace Shark {
 		void SetDefaults();
 		void Bake();
 		void MT_Bake();
-		void Update(bool async = true);
+		void Update(RefArg<RenderCommandBuffer> uploader, bool async = true);
 
 		void SetName(const std::string& name);
 		const std::string& GetName() const;

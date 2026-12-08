@@ -1,10 +1,12 @@
 #pragma once
 
 #include "Shark/Asset/Asset.h"
-#include "Shark/Render/Buffers.h"
 #include "Shark/Math/AABB.h"
 
 namespace Shark {
+	class VertexBuffer;
+	class IndexBuffer;
+
 	class Skeleton;
 	class Animation;
 }
@@ -68,52 +70,44 @@ namespace Shark {
 	{
 	public:
 		MeshSource();
-		MeshSource(const std::vector<Vertex>& vertices, const std::vector<Index>& indices);
-		MeshSource(const std::vector<Vertex>& vertices, const std::vector<Index>& indices, const std::vector<Submesh>& submeshes);
 		virtual ~MeshSource();
 
-		const std::string& GetName() const { return m_Name; }
+		auto GetName() const                  -> const std::string& { return m_Name; }
 
-		std::vector<Submesh>& GetSubmeshes() { return m_Submeshes; }
-		const std::vector<Submesh>& GetSubmeshes() const { return m_Submeshes; }
+		bool HasSubmesh(uint32_t index) const                                { return index < m_Submeshes.size(); }
+		auto GetSubmesh(uint32_t index) const -> const Submesh&              { return m_Submeshes[index]; }
+		auto GetSubmeshes() const             -> const std::vector<Submesh>& { return m_Submeshes; }
 
-		bool HasSubmesh(uint32_t index) const { return index < m_Submeshes.size(); }
-		const Submesh& GetSubmesh(uint32_t index) const { SK_CORE_VERIFY(index < m_Submeshes.size()); return m_Submeshes[index]; }
+		auto GetMaterials() const             -> const std::vector<AssetHandle>& { return m_Materials; }
 
-		const std::vector<Vertex>& GetVertices() const { return m_Vertices; }
-		const std::vector<Index>& GetIndices() const { return m_Indices; }
+		auto GetIndices() const               -> const std::vector<Index>&         { return m_Indices; }
+		auto GetVertices() const              -> const std::vector<Vertex>&        { return m_Vertices; }
+		auto GetBoneInfluences() const        -> const std::vector<BoneInfluence>& { return m_BoneInfluences; }
 
-		std::vector<AssetHandle>& GetMaterials() { return m_Materials; }
-		const std::vector<AssetHandle>& GetMaterials() const { return m_Materials; }
+		auto GetIndexBuffer() const           -> RefArg<IndexBuffer>  { return m_IndexBuffer; }
+		auto GetVertexBuffer() const          -> RefArg<VertexBuffer> { return m_VertexBuffer; }
+		auto GetBoneInfluenceBuffer() const   -> RefArg<VertexBuffer> { return m_BoneInfluenceBuffer; }
 
-		Ref<VertexBuffer> GetVertexBuffer() const { return m_VertexBuffer; }
-		Ref<VertexBuffer> GetBoneInfluenceBuffer() const { return m_BoneInfluenceBuffer; }
-		Ref<IndexBuffer> GetIndexBuffer() const { return m_IndexBuffer; }
+		auto GetRootNode() const              -> const MeshNode&              { return m_Nodes[0]; }
+		auto GetNodes() const                 -> const std::vector<MeshNode>& { return m_Nodes; }
 
-		const MeshNode& GetRootNode() const { return m_Nodes[0]; }
-		const std::vector<MeshNode>& GetNodes() const { return m_Nodes; }
+		auto GetBoundingBox() const           -> const AABB& { return m_BoundingBox; }
 
-		const AABB& GetBoundingBox() const { return m_BoundingBox; }
+		bool HasSkeleton() const                                 { return m_Skeleton != nullptr; }
+		auto GetSkeleton() const              -> const Skeleton& { return *m_Skeleton; }
+		auto GetBoneInfos() const             -> const auto&     { return m_BoneInfos; }
 
-		bool            HasSkeleton() const;
-		const Skeleton& GetSkeleton() const;
-		const auto&     GetBoneInfos() { return m_BoneInfos; }
-
-		Animation&            GetAnimation(size_t index);
-		const Animation&      GetAnimation(size_t index) const;
-
-		std::optional<size_t> FindAnimation(std::string_view animationName) const;
-		const std::string&    GetAnimationName(size_t index) const { return m_AnimationNames[index]; }
-		const auto&           GetAnimationNames() const { return m_AnimationNames; }
-		size_t                GetAnimationCount() const { return m_Animations.size(); }
+		auto GetAnimation(size_t index) const                    -> const Animation&      { return *m_Animations[index]; }
+		auto FindAnimation(std::string_view animationName) const -> std::optional<size_t>;
+		auto GetAnimationName(size_t index) const                -> const std::string&    { return m_AnimationNames[index]; }
+		auto GetAnimationNames() const                           -> const auto&           { return m_AnimationNames; }
+		auto GetAnimationCount() const                           -> size_t                { return m_Animations.size(); }
 
 	public:
 		virtual AssetType GetAssetType() const override { return GetStaticType(); }
 		static AssetType GetStaticType() { return AssetType::MeshSource; }
 
 		static Ref<MeshSource> Create() { return Ref<MeshSource>::Create(); }
-		static Ref<MeshSource> Create(const std::vector<Vertex>& vertices, const std::vector<Index>& indices) { return Ref<MeshSource>::Create(vertices, indices); }
-		static Ref<MeshSource> Create(const std::vector<Vertex>& vertices, const std::vector<Index>& indices, const std::vector<Submesh>& submeshes) { return Ref<MeshSource>::Create(vertices, indices, submeshes); }
 
 	private:
 		std::string m_Name;

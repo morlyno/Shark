@@ -48,9 +48,6 @@ namespace Shark {
 		float GetAspectRatio() const { return static_cast<float>(m_Specification.Width) / static_cast<float>(m_Specification.Height); }
 		float GetVerticalAspectRatio() const { return static_cast<float>(m_Specification.Height) / static_cast<float>(m_Specification.Width); }
 
-		void Submit_UploadData(BufferHandle buffer);
-		void RT_UploadData(const Buffer buffer);
-
 		ImageSpecification& GetSpecification() { return m_Specification; }
 		const ImageSpecification& GetSpecification() const { return m_Specification; }
 

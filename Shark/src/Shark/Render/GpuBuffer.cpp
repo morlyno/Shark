@@ -18,32 +18,6 @@ namespace Shark {
 	{
 	}
 
-	void GpuBuffer::Upload(BufferHandle data)
-	{
-		if (!data)
-			return;
-
-		Ref instance = this;
-		Renderer::Submit([instance, storage = data.Store()]()
-		{
-			instance->RT_Upload(storage.AsBuffer());
-		});
-	}
-
-	void GpuBuffer::RT_Upload(const Buffer data)
-	{
-		SK_PROFILE_FUNCTION();
-
-		if (!data)
-			return;
-
-		auto deviceManager = Renderer::GetDeviceManager();
-		deviceManager->ExecuteCommand([handle = m_BufferHandle, data](nvrhi::ICommandList* cmd)
-		{
-			cmd->writeBuffer(handle, data.As<const void>(), data.Size);
-		});
-	}
-
 	void GpuBuffer::InvalidateFromState(const RT_State& state)
 	{
 		SK_PROFILE_FUNCTION();

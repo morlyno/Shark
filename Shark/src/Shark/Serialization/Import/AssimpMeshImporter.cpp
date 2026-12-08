@@ -4,10 +4,11 @@
 #include "Shark/Asset/AssetThread/AssetLoadContext.h"
 
 #include "Shark/Render/Renderer.h"
-#include "Shark/Render/MeshSource.h"
-#include "Shark/Render/MaterialAsset.h"
+#include "Shark/Render/Buffers.h"
 #include "Shark/Render/Image.h"
 #include "Shark/Render/Texture.h"
+#include "Shark/Render/MeshSource.h"
+#include "Shark/Render/MaterialAsset.h"
 
 #include "Shark/Animation/Animation.h"
 #include "Shark/Animation/Skeleton.h"
@@ -399,13 +400,13 @@ namespace Shark {
 		}
 
 		if (!meshSource->m_Vertices.empty())
-			meshSource->m_VertexBuffer = VertexBuffer::Create(meshSource->m_Vertices);
+			meshSource->m_VertexBuffer = VertexBuffer::Create(meshSource->m_Vertices.size() * sizeof(Vertex));
 
 		if (!meshSource->m_BoneInfluences.empty())
-			meshSource->m_BoneInfluenceBuffer = VertexBuffer::Create({ meshSource->m_BoneInfluences.data(), meshSource->m_BoneInfluences.size() * sizeof(BoneInfluence) });
+			meshSource->m_BoneInfluenceBuffer = VertexBuffer::Create(meshSource->m_BoneInfluences.size() * sizeof(BoneInfluence));
 
 		if (!meshSource->m_Indices.empty())
-			meshSource->m_IndexBuffer = IndexBuffer::Create(meshSource->m_Indices);
+			meshSource->m_IndexBuffer = IndexBuffer::Create(meshSource->m_Indices.size() * 3);
 
 		return meshSource;
 	}

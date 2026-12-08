@@ -6,6 +6,7 @@
 #include "Shark/Asset/AssetManager.h"
 #include "Shark/Asset/AssetManager/EditorAssetManager.h"
 
+#include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
 #include "Shark/Render/RenderCommandBuffer.h"
 #include "Shark/Render/Image.h"
@@ -211,7 +212,12 @@ namespace Shark {
 		specification.Height = header.Height;
 		specification.DebugName = fmt::format("Thumbnail '{}'", handle);
 		Ref<Image2D> image = Image2D::Create(specification);
-		image->Submit_UploadData(std::move(imageData));
+
+		Renderer::GetDeviceManager()->ExecuteCommand(nvrhi::CommandQueue::Graphics, [image, &imageData](nvrhi::ICommandList* commandList)
+		{
+			commandList->writeTexture(image->GetHandle(), 0, 0, imageData.As<const void>(), image->GetWidth() * ImageUtils::GetFormatBPP(image->GetSpecification().Format));
+		});
+
 		m_Thumbnails[handle] = { image, header.Timestamp };
 
 		m_LoadCount++;

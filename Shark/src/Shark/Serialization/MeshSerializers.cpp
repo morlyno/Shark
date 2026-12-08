@@ -6,6 +6,7 @@
 #include "Shark/Render/Renderer.h"
 #include "Shark/Render/RenderCommandBuffer.h"
 #include "Shark/Render/TextureCommon.h"
+#include "Shark/Render/Buffers.h"
 #include "Shark/Render/Mesh.h"
 #include "Shark/Render/MeshSource.h"
 
@@ -55,21 +56,26 @@ namespace Shark {
 			return false;
 		}
 
-		auto& jobs = importer.GetJobs();
-		if (!jobs.empty())
+		auto commandBuffer = RenderCommandBuffer::Create("MeshImporter jobs");
+		commandBuffer->RT_Begin();
+
+		for (auto& job : importer.GetJobs())
 		{
-			auto commandBuffer = RenderCommandBuffer::Create("MeshImporter jobs");
-			commandBuffer->RT_Begin();
-
-			for (auto& job : jobs)
-			{
-				Renderer::RT_WriteImage(commandBuffer, job.Image, ImageSlice::Zero(), job.Data);
-				Renderer::RT_GenerateMips(commandBuffer, job.Image);
-			}
-
-			commandBuffer->RT_End();
-			commandBuffer->RT_Execute();
+			Renderer::RT_WriteImage(commandBuffer, job.Image, ImageSlice::Zero(), job.Data);
+			Renderer::RT_GenerateMips(commandBuffer, job.Image);
 		}
+
+		if (const auto& buffer = meshSource->GetBoneInfluences(); !buffer.empty())
+			Renderer::RT_WriteBuffer(commandBuffer, meshSource->GetBoneInfluenceBuffer(), buffer);
+
+		if (const auto& buffer = meshSource->GetIndices(); !buffer.empty())
+			Renderer::RT_WriteBuffer(commandBuffer, meshSource->GetIndexBuffer(), buffer);
+
+		if (const auto& buffer = meshSource->GetVertices(); !buffer.empty())
+			Renderer::RT_WriteBuffer(commandBuffer, meshSource->GetVertexBuffer(), buffer);
+
+		commandBuffer->RT_End();
+		commandBuffer->RT_Execute();
 
 		asset = meshSource;
 		asset->Handle = metadata.Handle;

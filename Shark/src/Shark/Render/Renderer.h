@@ -138,8 +138,8 @@ namespace Shark {
 		static void RenderCube(Ref<RenderCommandBuffer> commandBuffer, Ref<Pipeline> pipeline, Ref<Material> material);
 
 	public:
-		static void WriteBuffer(Ref<RenderCommandBuffer> commandBuffer, Ref<GpuBuffer> buffer, BufferHandle bufferData);
-		static void WriteImage(Ref<RenderCommandBuffer> commandBuffer, Ref<Image2D> image, const ImageSlice& slice, BufferHandle imageData);
+		static void WriteBuffer(RefArg<RenderCommandBuffer> commandBuffer, RefArg<GpuBuffer> buffer, BufferHandle bufferData);
+		static void WriteImage(RefArg<RenderCommandBuffer> commandBuffer, RefArg<Image2D> image, const ImageSlice& slice, BufferHandle imageData);
 
 		static void CopySlice(Ref<RenderCommandBuffer> commandBuffer, Ref<Image2D>        sourceImage, const ImageSlice& sourceSlice, Ref<Image2D>        destinationImage, const ImageSlice& destinationSlice);
 		static void CopySlice(Ref<RenderCommandBuffer> commandBuffer, Ref<Image2D>        sourceImage, const ImageSlice& sourceSlice, Ref<StagingImage2D> destinationImage, const ImageSlice& destinationSlice);

@@ -15,12 +15,6 @@ namespace Shark {
 	{
 	}
 
-	VertexBuffer::VertexBuffer(const Buffer vertexData, nvrhi::CpuAccessMode cpuAccess)
-		: VertexBuffer(vertexData.Size, cpuAccess)
-	{
-		RT_Upload(vertexData);
-	}
-
 	VertexBuffer::~VertexBuffer()
 	{
 	}
@@ -36,13 +30,6 @@ namespace Shark {
 		),
 		m_Count(count)
 	{
-	}
-
-	IndexBuffer::IndexBuffer(const Buffer indexData, nvrhi::CpuAccessMode cpuAccess)
-		: IndexBuffer(indexData.Size / sizeof(uint32_t), cpuAccess)
-	{
-		SK_CORE_ASSERT(indexData.Size % sizeof(uint32_t) == 0, "Buffer size must be aligned to a multiple of 4 bytes");
-		RT_Upload(indexData);
 	}
 
 	IndexBuffer::~IndexBuffer()

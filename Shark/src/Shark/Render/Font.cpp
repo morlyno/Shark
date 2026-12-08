@@ -3,6 +3,7 @@
 
 #include "Shark/Core/Timer.h"
 
+#include "Shark/Render/DeviceManager.h"
 #include "Shark/Render/Renderer.h"
 #include "Shark/Render/Texture.h"
 #include "Shark/Render/MSDFData.h"
@@ -36,7 +37,14 @@ namespace Shark {
 		textureSpecification.Height = bitmap.height;
 		textureSpecification.HasMips = false;
 
-		return Texture2D::Create(textureSpecification, Buffer{ (void*)bitmap.pixels, bitmap.width * bitmap.height * N * sizeof(T) });
+		auto texture = Texture2D::Create(textureSpecification);
+
+		Renderer::GetDeviceManager()->ExecuteCommand(nvrhi::CommandQueue::Graphics, [texture, &bitmap](nvrhi::ICommandList* commandList)
+		{
+			commandList->writeTexture(texture->GetHandle(), 0, 0, bitmap.pixels, bitmap.width * N * sizeof(T));
+		});
+
+		return texture;
 	}
 
 	Font::Font()

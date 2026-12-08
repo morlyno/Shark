@@ -34,38 +34,12 @@ namespace Shark {
 	{
 	}
 
-	Texture2D::Texture2D(const TextureSpecification& specification, const Buffer imageData)
+	Texture2D::Texture2D(const TextureSpecification& specification)
 		: m_Specification(specification), m_Image(Image2D::Create())
 	{
 		SK_PROFILE_FUNCTION();
 
 		RT_Invalidate();
-
-		if (imageData)
-		{
-			m_Image->RT_UploadData(imageData);
-		}
-	}
-
-	Texture2D::Texture2D(const TextureSpecification& specification, const std::filesystem::path& filepath)
-		: m_Specification(specification), m_Image(Image2D::Create()), m_Filepath(filepath)
-	{
-		SK_PROFILE_FUNCTION();
-
-		auto imageData = TextureImporter::ToBufferFromFile(filepath, m_Specification.Format, m_Specification.Width, m_Specification.Height);
-		if (!imageData)
-		{
-			imageData = TextureImporter::ToBufferFromFile("Resources/Textures/ErrorTexture.png", m_Specification.Format, m_Specification.Width, m_Specification.Height);
-			SK_CORE_VERIFY(imageData);
-
-			SetFlag(AssetFlag::Fallback, true);
-		}
-
-		if (m_Specification.DebugName.empty())
-			m_Specification.DebugName = filepath.string();
-
-		RT_Invalidate();
-		m_Image->RT_UploadData(imageData);
 	}
 
 	Texture2D::~Texture2D()
@@ -115,16 +89,6 @@ namespace Shark {
 		InvalidateFromState(m_Image, RT_State(m_Specification));
 	}
 
-	void Texture2D::Upload(BufferHandle imageData)
-	{
-		m_Image->Submit_UploadData(std::move(imageData));
-	}
-
-	void Texture2D::RT_Upload(const Buffer imageData)
-	{
-		m_Image->RT_UploadData(imageData);
-	}
-
 	uint32_t Texture2D::GetMipLevels() const
 	{
 		return m_Image->GetSpecification().MipLevels;
@@ -157,7 +121,7 @@ namespace Shark {
 	//////////////////// TextureCube ////////////////////////////////////////////////////
 	/////////////////////////////////////////////////////////////////////////////////////
 
-	TextureCube::TextureCube(const TextureSpecification& specification, Buffer imageData)
+	TextureCube::TextureCube(const TextureSpecification& specification)
 		: m_Specification(specification), m_Image(Image2D::Create())
 	{
 		SK_PROFILE_FUNCTION();
@@ -174,11 +138,6 @@ namespace Shark {
 		imageSpec.Storage = specification.Storage;
 		imageSpec.DebugName = m_Specification.DebugName;
 		m_Image->RT_Invalidate();
-
-		if (imageData.Data)
-		{
-			m_Image->RT_UploadData(imageData);
-		}
 
 		auto samplerDesc = nvrhi::SamplerDesc()
 			.setMaxAnisotropy(m_Specification.MaxAnisotropy)

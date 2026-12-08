@@ -135,16 +135,25 @@ namespace Shark {
 		m_InputManager.SetInput(name, textureCube, viewArgs, arrayIndex);
 	}
 
-	void Material::Set(std::string_view name, const Buffer data)
+	void Material::Write(RefArg<RenderCommandBuffer> commandBuffer, std::string_view name, BufferHandle data)
+	{
+		auto buffer = GetInputBuffer(name);
+		if (!buffer)
+			return;
+
+		Renderer::WriteBuffer(commandBuffer, buffer, std::move(data));
+	}
+
+	auto Material::GetInputBuffer(std::string_view name) -> RefArg<ConstantBuffer>
 	{
 		const auto i = m_ConstantBuffers.find(name);
 		if (i == m_ConstantBuffers.end())
 		{
 			SK_CORE_WARNING_TAG(Log::Tag::Renderer, "[Material '{}'] Input '{}' not found", m_Name, name);
-			return;
+			return nullptr;
 		}
 
-		i->second->Upload(data);
+		return i->second;
 	}
 
 }

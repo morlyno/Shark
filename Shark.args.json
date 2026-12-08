@@ -1,0 +1,104 @@
+{
+  "FileVersion": 2,
+  "ProjectArguments": [
+    {
+      "Id": "12bb60bc-fe1d-f060-a7a3-281793e5bbe3",
+      "Command": "Shark-Editor\\Shark-Editor.vcxproj",
+      "Items": [
+        {
+          "Id": "7726892a-b40a-47be-a1fa-376fdb599c49",
+          "Command": "-no-debug-runtime"
+        },
+        {
+          "Id": "651b8a82-00a3-494d-b83d-654f57cfcbec",
+          "Command": "-no-validation-message-limit"
+        }
+      ]
+    },
+    {
+      "Id": "c950d3eb-b549-f23d-de7b-d7c2cad3d149",
+      "Command": "Shark-ScriptCore\\Shark-ScriptCore.csproj",
+      "Items": []
+    },
+    {
+      "Id": "1ea5170e-8ab9-3fbf-533b-e31ebf0e3cf0",
+      "Command": "Shark\\Shark.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "a434e80c-1049-10be-d9ca-b31d459e0cef",
+      "Command": "Shark\\dependencies\\Box2D\\Box2D.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "47caf613-b3e0-f4a9-fc57-80cb68adc531",
+      "Command": "Shark\\dependencies\\imgui-node-editor\\imgui-node-editor.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "c0ff640d-2c14-8dbe-f595-301e616989ef",
+      "Command": "Shark\\dependencies\\ImGui\\ImGui.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "38bd587b-248b-4c81-0d1f-bda7f98b28e6",
+      "Command": "Shark\\dependencies\\msdf-atlas-gen\\msdf-atlas-gen.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "89895bd8-7556-b6e3-9e6f-a48b8a9beb71",
+      "Command": "Shark\\dependencies\\msdf-atlas-gen\\msdfgen\\freetype\\freetype.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "8900d8dd-f5df-5679-fef7-e14f6a56bdda",
+      "Command": "Shark\\dependencies\\msdf-atlas-gen\\msdfgen\\msdfgen.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "8ead431c-7a4f-6ef2-630a-82464f4bf542",
+      "Command": "Shark\\dependencies\\spdlog\\spdlog.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "88f1a057-74be-fb62-9dd7-e90a890331f1",
+      "Command": "Shark\\dependencies\\yaml-cpp\\yaml-cpp.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "11178401-7dd7-ff37-4612-49b5b2914414",
+      "Command": "Shark\\dependencies\\Coral\\Coral.Managed\\Coral.Managed.csproj",
+      "Items": []
+    },
+    {
+      "Id": "eb0b2e29-d76e-bdcd-80f4-f5836c368950",
+      "Command": "Shark\\dependencies\\Coral\\Coral.Native\\Coral.Native.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "16edd40c-82a2-4d02-0b97-47d9774b4406",
+      "Command": "Shark\\dependencies\\NVRHI\\NVRHI-D3D11.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "17edd40c-83a2-4d02-0c97-47d9784b4406",
+      "Command": "Shark\\dependencies\\NVRHI\\NVRHI-D3D12.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "eaa830d6-d60b-c07a-7f91-f8306bd38bfd",
+      "Command": "Shark\\dependencies\\NVRHI\\NVRHI-Vulkan.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "6c06b30d-d81a-dbbe-a19c-7e1e0d70d7ef",
+      "Command": "Shark\\dependencies\\NVRHI\\NVRHI.vcxproj",
+      "Items": []
+    },
+    {
+      "Id": "8f462f59-fb06-ab8f-c441-f40c30c1ef6b",
+      "Command": "Shark-Runtime\\Shark-Runtime.vcxproj",
+      "Items": []
+    }
+  ]
+}

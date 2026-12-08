@@ -11,9 +11,6 @@ namespace Shark {
 	class GpuBuffer : public RendererResource
 	{
 	public:
-		void Upload(BufferHandle data);
-		void RT_Upload(const Buffer data);
-
 		virtual nvrhi::ResourceHandle GetResourceHandle() const override { return m_BufferHandle; }
 		nvrhi::BufferHandle GetHandle() const { return m_BufferHandle; }
 		uint64_t GetByteSize() const { return m_ByteSize; }

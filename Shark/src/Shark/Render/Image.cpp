@@ -104,26 +104,6 @@ namespace Shark {
 		});
 	}
 
-	void Image2D::Submit_UploadData(BufferHandle buffer)
-	{
-		Ref instance = this;
-		Renderer::Submit([instance, tempBuffer = buffer.Store()]() mutable
-		{
-			instance->RT_UploadData(tempBuffer.AsBuffer());
-		});
-	}
-
-	void Image2D::RT_UploadData(const Buffer buffer)
-	{
-		SK_PROFILE_FUNCTION();
-
-		auto deviceManager = Renderer::GetDeviceManager();
-		deviceManager->ExecuteCommand([this, buffer](nvrhi::ICommandList* cmd)
-		{
-			cmd->writeTexture(m_ImageHandle, 0, 0, buffer.As<const void>(), m_Specification.Width * ImageUtils::GetFormatBPP(m_Specification.Format));
-		});
-	}
-
 	void Image2D::InvalidateFromState(const RT_State& state)
 	{
 		SK_PROFILE_FUNCTION();

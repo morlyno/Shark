@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera.hlsl"
+#include "Mesh.hlsl"
 
  //////////////////////////
 /// ==== Bindings ==== ///
@@ -10,15 +11,6 @@
 //  - b0-b1
 //  - t0-t1
 // 
-
-struct MeshData
-{
-    matrix Transform;
-    uint ID;
-    uint BoneBase;
-    uint BoneStride;
-    float P0;
-};
 
 struct PointLight
 {
@@ -45,21 +37,21 @@ struct Scene
     float P0;
 };
 
-struct BoneTransforms
-{
-    matrix Transform;
-};
-
 // 
-// Defined in Camera.hlslh
+// Defined in Camera.hlsl
 // 
 // ConstantBuffer<Camera> u_Camera : register(b0, space1);
 // 
 
-[[vk::push_constant]]
-ConstantBuffer<MeshData> u_MeshData : register(b0, space0);
+// 
+// Defined in Mesh.hlsl
+// 
+// [[vk::push_constant]]
+// ConstantBuffer<MeshData> u_MeshData : register(b0, space0);
+// 
+// StructuredBuffer<BoneTransforms> u_BoneTransforms : register(t2, space1);
+// 
 
 ConstantBuffer<Scene> u_Scene : register(b1, space1);
 StructuredBuffer<PointLight> u_PointLights : register(t0, space1);
 StructuredBuffer<DirectionalLight> u_DirectionalLights : register(t1, space1);
-StructuredBuffer<BoneTransforms> u_BoneTransforms : register(t2, space1);

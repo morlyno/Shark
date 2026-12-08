@@ -94,7 +94,6 @@ namespace Shark {
 			m_CompositePass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
 
 			m_SelectedGeometryPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
-			m_SelectedGeometryAnimatedPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
 			m_TempFramebuffers[0]->Resize(m_Specification.Width, m_Specification.Height);
 			m_TempFramebuffers[1]->Resize(m_Specification.Width, m_Specification.Height);
 			m_JumpFloodInitPass->GetTargetFramebuffer()->Resize(m_Specification.Width, m_Specification.Height);
@@ -107,7 +106,6 @@ namespace Shark {
 			m_SkyboxPass->UpdateDescriptors();
 			m_CompositePass->UpdateDescriptors();
 			m_SelectedGeometryPass->UpdateDescriptors();
-			m_SelectedGeometryAnimatedPass->UpdateDescriptors();
 			m_JumpFloodInitPass->UpdateDescriptors();
 			m_JumpFloodPass[0]->UpdateDescriptors();
 			m_JumpFloodPass[1]->UpdateDescriptors();
@@ -134,9 +132,9 @@ namespace Shark {
 	{
 		SK_PROFILE_FUNCTION();
 
-		PreRender();
-
 		m_CommandBuffer->Begin();
+
+		PreRender();
 
 		SkyboxPass();
 		GeometryPass();
@@ -249,12 +247,7 @@ namespace Shark {
 		SK_PROFILE_FUNCTION();
 
 		bool updateDescriptors = false;
-
-		for (Ref<PBRMaterial> material : m_MaterialsToUpdate)
-		{
-			material->Update();
-		}
-		m_MaterialsToUpdate.clear();
+		const auto frameIndex = Renderer::GetCurrentFrameIndex();
 
 		Ref<Environment> environment = m_Scene->GetEnvironment();
 		m_GeometryPass->SetInput("u_IrradianceMap", environment->GetIrradianceMap());
@@ -264,86 +257,106 @@ namespace Shark {
 		m_SkyboxPass->SetInput("u_EnvironmentMap", environment->GetRadianceMap());
 		m_SkyboxPass->Update();
 
-		CBScene sceneData;
-		sceneData.EnvironmentMapIntensity = m_Scene->GetEnvironmentIntesity();
-		sceneData.PointLightCount = (uint32_t)m_Scene->GetPointLights().size();
-		sceneData.DirectionalLightCount = m_Scene->GetLightEnvironment().DirectionalLightCount;
-		Renderer::Submit([buffer = m_CBScene, sceneData]()
+		struct States
 		{
-			buffer->RT_Upload(sceneData);
-		});
+			CBScene             Scene;
+			CBCamera            Camera;
+			CBSkybox            Skybox;
+			CBSkyboxSettings    SkyboxSettings;
+			CBCompositeSettings Composite;
+			CBOutlineSettings   Outline;
 
-		CBCamera cameraData;
-		cameraData.ViewProj = m_ViewProjection;
-		cameraData.Position = m_CameraPosition;
-		Renderer::Submit([buffer = m_CBCamera, cameraData]()
+			std::vector<PointLight> PointLights;
+			std::array<DirectionalLight, LightEnvironment::MaxDirectionLights> DirectionalLights;
+
+			std::span<const glm::mat4> BoneTransforms;
+		} states;
+
+		struct Resources
 		{
-			buffer->RT_Upload(cameraData);
-		});
+			Ref<ConstantBuffer> Scene;
+			Ref<ConstantBuffer> Camera;
+			Ref<ConstantBuffer> Skybox;
+			Ref<ConstantBuffer> SkyboxSettings;
+			Ref<ConstantBuffer> Composite;
+			Ref<ConstantBuffer> Outline;
 
-		CBSkybox skybox;
-		skybox.SkyboxProjection = m_Projection * glm::mat4(glm::mat3(m_View));
+			Ref<StorageBuffer> PointLights;
+			Ref<StorageBuffer> DirectionalLights;
+			Ref<StorageBuffer> BoneTransforms;
+		} resources;
 
-		CBSkyboxSettings settings;
-		settings.Lod = m_Scene->GetSkyboxLod();
-		settings.Intensity = m_Scene->GetEnvironmentIntesity();
+		states.Scene.EnvironmentMapIntensity = m_Scene->GetEnvironmentIntesity();
+		states.Scene.PointLightCount = static_cast<uint32_t>(m_Scene->GetPointLights().size());
+		states.Scene.DirectionalLightCount = m_Scene->GetLightEnvironment().DirectionalLightCount;
 
-		Renderer::Submit([instance = Ref(this), skybox, settings]()
-		{
-			instance->m_CBSkybox->RT_Upload(skybox);
-			instance->m_CBSkyboxSettings->RT_Upload(settings);
-		});
+		states.Camera.ViewProj = m_ViewProjection;
+		states.Camera.Position = m_CameraPosition;
 
-		const auto& pointLights = m_Scene->GetPointLights();
-		if (pointLights.size() > m_SBPointLights->GetCount())
-		{
-			uint32_t newCount = std::max({ m_SBPointLights->GetCount() * 2, (uint32_t)pointLights.size(), 16u });
-			m_SBPointLights->Resize(newCount);
-		}
+		states.Skybox.Projection = m_Projection * glm::mat4(glm::mat3(m_View));
 
-		m_SBPointLights->Upload(pointLights | AsBuffer);
-		m_SBDirectionalLights->Upload(m_Scene->GetLightEnvironment().DirectionalLights | AsBuffer);
+		states.SkyboxSettings.Lod = m_Scene->GetSkyboxLod();
+		states.SkyboxSettings.Intensity = m_Scene->GetEnvironmentIntesity();
 
-		CBCompositeSettings compositeSettings;
-		compositeSettings.Tonemap = m_Options.Tonemap;
-		compositeSettings.GammaCorrect = m_Options.GammaCorrect;
-		compositeSettings.Exposure = m_Options.Exposure;
-		Renderer::Submit([buffer = m_CBCompositeSettings, compositeSettings]()
-		{
-			buffer->RT_Upload(compositeSettings);
-		});
+		states.Composite.Tonemap = m_Options.Tonemap;
+		states.Composite.GammaCorrect = m_Options.GammaCorrect;
+		states.Composite.Exposure = m_Options.Exposure;
 
-		CBOutlineSettings outlineSettings;
-		outlineSettings.Color = m_OutlineColor.xyz;
-		outlineSettings.PixelWidth = m_OutlinePixelWidth;
-		outlineSettings.TexelSize = { 1.0f / static_cast<float>(m_Specification.Width), 1.0f / static_cast<float>(m_Specification.Height) };
-		Renderer::Submit([buffer = m_CBOutlineSettings, outlineSettings]()
-		{
-			buffer->RT_Upload(outlineSettings);
-		});
+		states.Outline.Color = m_OutlineColor.xyz;
+		states.Outline.PixelWidth = m_OutlinePixelWidth;
+		states.Outline.TexelSize = { 1.0f / static_cast<float>(m_Specification.Width), 1.0f / static_cast<float>(m_Specification.Height) };
 
-		auto frameIndex = Renderer::GetCurrentFrameIndex();
+		states.PointLights = m_Scene->GetPointLights();
+		states.DirectionalLights = std::to_array(m_Scene->GetLightEnvironment().DirectionalLights);
 
-		size_t index = 0;
 		auto& uploadBuffer = m_BoneTransformsUploadBuffer[frameIndex % 2];
 		uploadBuffer.resize(m_BoneTransformBufferSize);
-		for (auto& [contextID, boneTransforms] : m_MeshBoneTransforms)
+		for (size_t index = 0;
+			 auto& boneTransforms : m_MeshBoneTransforms | std::views::values)
 		{
 			boneTransforms.BaseIndex = index;
 			memcpy(uploadBuffer.data() + index, boneTransforms.Transforms.data(), boneTransforms.Transforms.size() * sizeof(glm::mat4));
 			index += boneTransforms.Stride;
 		}
 
+		states.BoneTransforms = uploadBuffer;
+
+		updateDescriptors |= m_SBPointLights->ResizeAuto(states.Scene.PointLightCount);
 		updateDescriptors |= m_SBBoneTransforms->ResizeAuto(m_BoneTransformBufferSize);
 
-		if (m_BoneTransformBufferSize > 0)
+		resources.Scene = m_CBScene;
+		resources.Camera = m_CBCamera;
+		resources.Skybox = m_CBSkybox;
+		resources.SkyboxSettings = m_CBSkyboxSettings;
+		resources.Composite = m_CBCompositeSettings;
+		resources.Outline = m_CBOutlineSettings;
+
+		resources.PointLights = m_SBPointLights;
+		resources.DirectionalLights = m_SBDirectionalLights;
+		resources.BoneTransforms = m_SBBoneTransforms;
+
+		auto uploader = m_CommandBuffer;
+		Renderer::Submit([uploader, resources, states]()
 		{
-			Renderer::Submit([instance = Ref(this), buffer = m_SBBoneTransforms]()
-			{
-				auto frameIndex = Renderer::RT_GetCurrentFrameIndex();
-				buffer->RT_Upload(instance->m_BoneTransformsUploadBuffer[frameIndex % 2]);
-			});
+			const auto frameIndex = Renderer::RT_GetCurrentFrameIndex();
+
+			Renderer::RT_WriteBuffer(uploader, resources.Scene, states.Scene);
+			Renderer::RT_WriteBuffer(uploader, resources.Camera, states.Camera);
+			Renderer::RT_WriteBuffer(uploader, resources.Skybox, states.Skybox);
+			Renderer::RT_WriteBuffer(uploader, resources.SkyboxSettings, states.SkyboxSettings);
+			Renderer::RT_WriteBuffer(uploader, resources.Composite, states.Composite);
+			Renderer::RT_WriteBuffer(uploader, resources.Outline, states.Outline);
+
+			Renderer::RT_WriteBuffer(uploader, resources.PointLights, states.PointLights);
+			Renderer::RT_WriteBuffer(uploader, resources.DirectionalLights, states.DirectionalLights);
+			Renderer::RT_WriteBuffer(uploader, resources.BoneTransforms, states.BoneTransforms);
+		});
+
+		for (const auto& material : m_MaterialsToUpdate)
+		{
+			material->Update(uploader);
 		}
+		m_MaterialsToUpdate.clear();
 
 		if (updateDescriptors)
 		{
@@ -351,7 +364,6 @@ namespace Shark {
 			// maybe add some king of notification system to resources and input managers
 			m_GeometryPass->UpdateDescriptors();
 			m_SelectedGeometryPass->UpdateDescriptors();
-			m_SelectedGeometryAnimatedPass->UpdateDescriptors();
 		}
 
 	}
@@ -423,9 +435,7 @@ namespace Shark {
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
 			m_Statistics.IndexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].IndexCount;
 		}
-		Renderer::EndRenderPass(m_CommandBuffer, m_SelectedGeometryPass);
 
-		Renderer::BeginRenderPass(m_CommandBuffer, m_SelectedGeometryAnimatedPass);
 		for (const auto& mesh : m_SelectedDrawList)
 		{
 			if (!mesh.IsRigged)
@@ -442,7 +452,7 @@ namespace Shark {
 			m_Statistics.VertexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].VertexCount;
 			m_Statistics.IndexCount += mesh.MeshSource->GetSubmeshes()[mesh.SubmeshIndex].IndexCount;
 		}
-		Renderer::EndRenderPass(m_CommandBuffer, m_SelectedGeometryAnimatedPass);
+		Renderer::EndRenderPass(m_CommandBuffer, m_SelectedGeometryPass);
 
 		m_CommandBuffer->EndTimer();
 		m_CommandBuffer->EndMarker();
@@ -556,12 +566,32 @@ namespace Shark {
 		auto mainFramebuffer = FrameBuffer::Create(mainFBSpecification);
 		auto loadFramebuffer = mainFramebuffer->GetLoadFramebuffer();
 		const auto& framebufferInfo = mainFramebuffer->GetFramebufferInfo();
+		
+		// Skybox
+		{
+			PipelineSpecification pipelineSpecification;
+			pipelineSpecification.Shader = Renderer::GetShaderLibrary()->Get("Skybox");
+			pipelineSpecification.Layout = skyboxLayout;
+			pipelineSpecification.DebugName = "Skybox";
+			m_SkyboxPipeline = Pipeline::Create(pipelineSpecification, loadFramebuffer->GetFramebufferInfo());
+
+			RenderPassSpecification renderPassSpecification;
+			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
+			renderPassSpecification.TargetFramebuffer = mainFramebuffer;
+			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
+			m_SkyboxPass = RenderPass::Create(renderPassSpecification);
+			m_SkyboxPass->SetInput("u_EnvironmentMap", Renderer::GetBlackTextureCube());
+			m_SkyboxPass->SetInput("u_Uniforms", m_CBSkybox);
+			m_SkyboxPass->SetInput("u_Settings", m_CBSkyboxSettings);
+			SK_CORE_VERIFY(m_SkyboxPass->Validate());
+			m_SkyboxPass->Bake();
+		}
 
 		// Mesh
 		{
-			auto pbrlayout  = Renderer::GetShaderLibrary()->GetLayout("PBR");
-			auto pbr     = Renderer::GetShaderLibrary()->Get("SharkPBR");
-			auto pbrAnim = Renderer::GetShaderLibrary()->Get("SharkPBR-Animated");
+			auto pbrlayout = Renderer::GetShaderLibrary()->GetLayout("PBR");
+			auto pbr       = Renderer::GetShaderLibrary()->Get("SharkPBR");
+			auto pbrAnim   = Renderer::GetShaderLibrary()->Get("SharkPBR-Animated");
 
 			PipelineSpecification specification;
 			specification.Shader    = pbr;
@@ -592,26 +622,6 @@ namespace Shark {
 			m_GeometryPass->Bake();
 		}
 
-		// Skybox
-		{
-			PipelineSpecification pipelineSpecification;
-			pipelineSpecification.Shader = Renderer::GetShaderLibrary()->Get("Skybox");
-			pipelineSpecification.Layout = skyboxLayout;
-			pipelineSpecification.DebugName = "Skybox";
-			m_SkyboxPipeline = Pipeline::Create(pipelineSpecification, loadFramebuffer->GetFramebufferInfo());
-
-			RenderPassSpecification renderPassSpecification;
-			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
-			renderPassSpecification.TargetFramebuffer = mainFramebuffer;
-			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
-			m_SkyboxPass = RenderPass::Create(renderPassSpecification);
-			m_SkyboxPass->SetInput("u_EnvironmentMap", Renderer::GetBlackTextureCube());
-			m_SkyboxPass->SetInput("u_Uniforms", m_CBSkybox);
-			m_SkyboxPass->SetInput("u_Settings", m_CBSkyboxSettings);
-			SK_CORE_VERIFY(m_SkyboxPass->Validate());
-			m_SkyboxPass->Bake();
-		}
-
 		// Selected Geometry
 		{
 			FrameBufferSpecification framebufferSpecification;
@@ -624,43 +634,37 @@ namespace Shark {
 			framebufferSpecification.ClearColor({ 0.0f, 0.0f, 0.0f, 0.0f });
 			auto framebuffer = FrameBuffer::Create(framebufferSpecification);
 
-			PipelineSpecification pipelineSpecification;
-			pipelineSpecification.Shader = Renderer::GetShaderLibrary()->Get("SelectedGeometry");
-			pipelineSpecification.Layout = layout;
-			pipelineSpecification.DebugName = "Selected Geometry";
+			auto bindingLayout = Renderer::GetShaderLibrary()->GetLayout("Selected");
+			auto selected      = Renderer::GetShaderLibrary()->Get("SelectedGeometry");
+			auto selectedAnim  = Renderer::GetShaderLibrary()->Get("SelectedGeometry-Animated");
 
+			PipelineSpecification pipelineSpecification;
+			pipelineSpecification.Layout = layout;
 			pipelineSpecification.EnableStencil = true;
 			pipelineSpecification.StencilRef = 1;
 			pipelineSpecification.StencilReadMask = 1;
 			pipelineSpecification.StencilWriteMask = 1;
 			pipelineSpecification.StencilComparisonOperator = CompareOperator::NotEqual;
 			pipelineSpecification.StencilPassOperation = StencilOperation::Replace;
+
+			pipelineSpecification.Shader = selected;
+			pipelineSpecification.DebugName = "Selected";
 			m_SelectedGeometryPipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
+
+			pipelineSpecification.Shader = selectedAnim;
+			pipelineSpecification.BoneInfluenceLayout = boneInfluenceLayout;
+			pipelineSpecification.DebugName = "Selected - Animated";
+			m_SelectedGeometryAnimatedPipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
 
 			RenderPassSpecification renderPassSpecification;
 			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
 			renderPassSpecification.TargetFramebuffer = framebuffer;
-			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
-
+			renderPassSpecification.DebugName = "Selected";
 			m_SelectedGeometryPass = RenderPass::Create(renderPassSpecification);
 			m_SelectedGeometryPass->SetInput("u_Camera", m_CBCamera);
+			m_SelectedGeometryPass->SetInput("u_BoneTransforms", m_SBBoneTransforms);
 			SK_CORE_VERIFY(m_SelectedGeometryPass->Validate());
 			m_SelectedGeometryPass->Bake();
-
-
-			pipelineSpecification.Shader = Renderer::GetShaderLibrary()->Get("SelectedGeometry-Animated");
-			pipelineSpecification.BoneInfluenceLayout = boneInfluenceLayout;
-			pipelineSpecification.DebugName = "Selected Geometry - Animated";
-			m_SelectedGeometryAnimatedPipeline = Pipeline::Create(pipelineSpecification, framebuffer->GetFramebufferInfo());
-
-			renderPassSpecification.Layout = pipelineSpecification.Shader->GetLayout();
-			renderPassSpecification.TargetFramebuffer = framebuffer->GetLoadFramebuffer();
-			renderPassSpecification.DebugName = pipelineSpecification.DebugName;
-			m_SelectedGeometryAnimatedPass = RenderPass::Create(renderPassSpecification);
-			m_SelectedGeometryAnimatedPass->SetInput("u_Camera", m_CBCamera);
-			m_SelectedGeometryAnimatedPass->SetInput("u_BoneTransforms", m_SBBoneTransforms);
-			SK_CORE_VERIFY(m_SelectedGeometryAnimatedPass->Validate());
-			m_SelectedGeometryAnimatedPass->Bake();
 		}
 
 		// Composite

@@ -45,8 +45,11 @@ namespace Shark {
 	{
 		uint32_t Mip;
 		uint32_t Layer;
+		
+		ImageSlice(uint32_t mip, uint32_t layer)
+			: Mip(mip), Layer(layer) {}
 
-		static ImageSlice Zero() { return ImageSlice{ 0, 0 }; }
+		static ImageSlice Zero()                { return ImageSlice(0,   0); }
 	};
 
 	struct ImageData

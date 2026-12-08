@@ -9,6 +9,7 @@
 #include <choc/containers/choc_SmallVector.h>
 
 namespace Shark {
+	class RenderCommandBuffer;
 	class BindingLayout;
 	
 	class Image2D;
@@ -61,7 +62,9 @@ namespace Shark {
 		void SetInput(std::string_view name, RefArg<ViewableResource> viewable,    const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
 		void SetInput(std::string_view name, RefArg<TextureCube>      textureCube, const InputViewArgs& viewArgs, uint32_t arrayIndex = 0);
 
-		void Set(std::string_view name, const Buffer data);
+		void Write(RefArg<RenderCommandBuffer> commandBuffer, std::string_view name, BufferHandle data);
+
+		auto GetInputBuffer(std::string_view name) -> RefArg<ConstantBuffer>;
 
 	public:
 		Material(RefArg<BindingLayout> layout, const MaterialResourceInfo& resourceInfo, std::string name);

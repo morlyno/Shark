@@ -6,14 +6,7 @@
 #pragma stage : vertex
 
 #include "Core/Bindings/Camera.hlsl"
-
-struct Mesh
-{
-    matrix Transform;
-};
-
-[[vk::push_constant]]
-ConstantBuffer<Mesh> u_Mesh;
+#include "Core/Bindings/Mesh.hlsl"
 
 struct VertexInput
 {
@@ -26,7 +19,7 @@ struct VertexInput
 
 float4 main(VertexInput Input) : SV_Position
 {
-    return mul(u_Camera.ViewProjection, mul(u_Mesh.Transform, float4(Input.Position, 1.0f)));
+    return mul(u_Camera.ViewProjection, mul(u_MeshData.Transform, float4(Input.Position, 1.0f)));
 }
 
 #pragma stage : pixel

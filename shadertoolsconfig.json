@@ -1,6 +1,6 @@
 {
   "root": true,
   "hlsl.additionalIncludeDirectories": [
-    "."
+    "Shark-Editor/Resources/Shaders"
   ]
 }

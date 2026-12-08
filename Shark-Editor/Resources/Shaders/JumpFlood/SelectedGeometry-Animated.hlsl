@@ -6,25 +6,7 @@
 #pragma stage : vertex
 
 #include "Core/Bindings/Camera.hlsl"
-
-struct Mesh
-{
-    matrix Transform;
-    
-    uint BoneBase;
-    uint BoneStride;
-    float P0, P1;
-};
-
-struct BoneTransforms
-{
-    matrix Transform;
-};
-
-[[vk::push_constant]]
-ConstantBuffer<Mesh> u_Mesh;
-
-StructuredBuffer<BoneTransforms> u_BoneTransforms : register(t2, space1);
+#include "Core/Bindings/Mesh.hlsl"
 
 struct VertexInput
 {
@@ -40,12 +22,12 @@ struct VertexInput
 
 float4 main(VertexInput Input) : SV_Position
 {
-    matrix boneTransform = mul(u_BoneTransforms[u_Mesh.BoneBase + Input.BoneIDs.x].Transform, Input.BoneWeights.x);
-    boneTransform += mul(u_BoneTransforms[u_Mesh.BoneBase + Input.BoneIDs.y].Transform, Input.BoneWeights.y);
-    boneTransform += mul(u_BoneTransforms[u_Mesh.BoneBase + Input.BoneIDs.z].Transform, Input.BoneWeights.z);
-    boneTransform += mul(u_BoneTransforms[u_Mesh.BoneBase + Input.BoneIDs.w].Transform, Input.BoneWeights.w);
+    matrix boneTransform = mul(u_BoneTransforms[u_MeshData.BoneBase + Input.BoneIDs.x].Transform, Input.BoneWeights.x);
+    boneTransform += mul(u_BoneTransforms[u_MeshData.BoneBase + Input.BoneIDs.y].Transform, Input.BoneWeights.y);
+    boneTransform += mul(u_BoneTransforms[u_MeshData.BoneBase + Input.BoneIDs.z].Transform, Input.BoneWeights.z);
+    boneTransform += mul(u_BoneTransforms[u_MeshData.BoneBase + Input.BoneIDs.w].Transform, Input.BoneWeights.w);
     
-    matrix transform = mul(u_Mesh.Transform, boneTransform);
+    matrix transform = mul(u_MeshData.Transform, boneTransform);
     return mul(u_Camera.ViewProjection, mul(transform, float4(Input.Position, 1.0f)));
 }
 
